@@ -29,6 +29,19 @@ MARTS = [
 OUTPUT = Path("/workspace/dashboard/data")
 
 
+def export_mart(spark, frame, destination, name):
+    expected = frame.count()
+    if expected == 0:
+        raise RuntimeError(f"Empty source: {name}")
+    frame.write.mode("overwrite").parquet(str(destination))
+    exported = spark.read.parquet(str(destination))
+    actual = exported.count()
+    if actual != expected:
+        raise RuntimeError(f"Export mismatch: {name}, expected={expected}, actual={actual}")
+    print(f"EXPORT_PASSED: {name} | ROWS: {actual}", flush=True)
+    return exported
+
+
 def main():
     spark = (
         SparkSession.builder
@@ -54,24 +67,7 @@ def main():
             destination = str(OUTPUT / name)
 
             print(f"EXPORT_START: {name}", flush=True)
-            df = spark.table(table)
-            expected = df.count()
-
-            if expected == 0:
-                raise RuntimeError(f"Empty table: {table}")
-
-            df.write.mode("overwrite").parquet(destination)
-            actual = spark.read.parquet(destination).count()
-
-            if actual != expected:
-                raise RuntimeError(
-                    f"Export mismatch: {name}, expected={expected}, actual={actual}"
-                )
-
-            print(
-                f"EXPORT_PASSED: {name} | ROWS: {actual}",
-                flush=True,
-            )
+            export_mart(spark, spark.table(table), destination, name)
 
         print("ALL_11_DASHBOARD_EXPORTS_PASSED", flush=True)
 

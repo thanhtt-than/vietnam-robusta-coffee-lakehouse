@@ -5,32 +5,59 @@ Does not modify Iceberg, Nessie, or MinIO.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-st.set_page_config(page_title="Vietnam Robusta | Data Lakehouse", page_icon="☕", layout="wide", initial_sidebar_state="expanded")
-DATA_DIR = Path(__file__).resolve().parent / "data"
+from dashboard_layout import chart_card, page_header
+from price_dashboard import TITLE, render_price_dashboard
+
+st.set_page_config(page_title="Theo dõi cà phê Robusta", page_icon="☕", layout="wide", initial_sidebar_state="auto")
+DATA_DIR = Path(os.environ.get("ROBUSTA_DASHBOARD_DATA", Path(__file__).resolve().parent / "data"))
 NAMES = {
+    "So sánh thị trường": None,
+    "Theo dõi thị trường": None,
     "Tổng quan": "mart_coffee_market_daily",
     "Xu hướng giá": "mart_coffee_price_trends",
     "Nội địa & London": "mart_futures_domestic_spread",
     "Sản xuất": "mart_coffee_production_annual",
     "Xuất khẩu": "mart_coffee_export_annual",
+    "Cung & cầu": "mart_coffee_supply_demand",
     "Thời tiết": "mart_weather_price_impact",
     "Nhiên liệu": "mart_fuel_price_impact",
     "Tin tức": "mart_market_news_analytics",
-    "Cung & cầu": "mart_coffee_supply_demand",
     "Truyền dẫn giá & tỷ giá": "mart_robusta_fx_price_transmission",
-    "ML Features": "mart_robusta_ml_features_daily",
     "Phòng biểu đồ": None,
+    TITLE: None,
 }
 
 st.markdown("""<style>
-.block-container {padding-top: 1.4rem; padding-bottom: 2rem}
-[data-testid="stMetric"] {background: rgba(125,125,125,.07); padding: 12px 14px; border-radius: 11px; border: 1px solid rgba(130,130,130,.15)}
+.block-container {max-width: 1460px; padding-top: 2.2rem; padding-bottom: 3rem}
+[data-testid="stMetric"] {
+  background: rgba(22,114,100,.075); padding: .85rem 1rem; border-radius: .85rem;
+  border: 1px solid rgba(125,125,125,.22); border-top: 3px solid #278477;
+}
+[data-testid="stMetricLabel"] p {white-space: normal}
+[data-testid="stMetricValue"] {font-size: clamp(1.35rem, 2.35vw, 2.4rem); font-variant-numeric: tabular-nums}
+.st-key-dashboard_heading h1 {
+  background: #124e45; color: #fff; border-radius: .55rem;
+  font-size: clamp(1.45rem, 2.55vw, 2.35rem); padding: .65rem 1rem;
+}
+@media (max-width: 760px) {
+  [data-testid="stMain"] [data-testid="stHorizontalBlock"] {flex-direction: column; gap: .65rem}
+  [data-testid="stMain"] [data-testid="stColumn"] {width: 100% !important; flex: 1 1 auto !important}
+  .block-container {padding: 1.3rem 1rem 2rem}
+  [data-testid="stMetricValue"] {font-size: 1.65rem}
+}
+</style>""", unsafe_allow_html=True)
+
+st.markdown("""<style>
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .24rem}
+[data-testid="stSidebar"] [data-testid="stButton"] button {min-height: 2rem; padding: .29rem .6rem}
+[data-testid="stSidebar"] h3 {font-size: .86rem; letter-spacing: .015em; padding-top: .9rem}
 </style>""", unsafe_allow_html=True)
 
 @st.cache_data(show_spinner="Đang tải dữ liệu Parquet…", ttl=120)
@@ -64,13 +91,19 @@ def numeric(df, *cols):
 
 def view_chart(fig, key=None):
     fig.update_layout(margin=dict(l=0, r=0, t=35, b=0), legend_title_text="", hovermode="x unified")
-    st.plotly_chart(fig, use_container_width=True, key=key)
+    chart_card(fig, key=key, config={"displayModeBar": False})
+
+
+def view_chart_pair(*figures):
+    for column, figure in zip(st.columns(2), figures):
+        with column:
+            view_chart(figure)
 
 def time_filter(df, title="Khoảng thời gian"):
     if "market_date" not in df.columns or df.empty: return df
     lo, hi = df.market_date.min().date(), df.market_date.max().date()
     if lo == hi: return df
-    picked = st.sidebar.date_input(title, value=(lo, hi), min_value=lo, max_value=hi, key="date_range")
+    picked = filter_panel.date_input(title, value=(lo, hi), min_value=lo, max_value=hi, key="date_range", width=275)
     if not isinstance(picked, (tuple, list)) or len(picked) != 2:
         st.info("Vui lòng chọn đủ ngày bắt đầu và kết thúc.")
         st.stop()
@@ -83,7 +116,7 @@ def choices(df, col, title, key, prefer=None):
         st.warning(f"Không có dữ liệu cho bộ lọc {title}.")
         st.stop()
     default = prefer if prefer in vals else vals[0]
-    return st.sidebar.selectbox(title, vals, index=vals.index(default), key=key)
+    return filter_panel.selectbox(title, vals, index=vals.index(default), key=key, width=220)
 
 def filters_source_province(df, source_col="source_family", province_col="province", key_prefix=""):
     if source_col in df.columns:
@@ -123,7 +156,7 @@ def select_year(df, col, label, key):
     if not years:
         st.warning(f"Không có giá trị hợp lệ cho {label}.")
         st.stop()
-    selected = st.sidebar.selectbox(label, years, index=len(years)-1, key=key)
+    selected = filter_panel.selectbox(label, years, index=len(years)-1, key=key, width=190)
     return selected
 
 
@@ -133,32 +166,67 @@ def optional_filter(df, col, label, key, all_label="Tất cả"):
     vals = sorted(df[col].dropna().astype(str).unique().tolist())
     if not vals:
         return df
-    selected = st.sidebar.selectbox(label, [all_label] + vals, key=key)
+    selected = filter_panel.selectbox(label, [all_label] + vals, key=key, width=220)
     if selected != all_label:
         df = df[df[col].astype(str) == selected].copy()
     return df
 
+st.session_state.setdefault("dashboard_page", TITLE)
+if st.session_state.dashboard_page not in NAMES:
+    st.session_state.dashboard_page = TITLE
+page = st.session_state.dashboard_page
+
 with st.sidebar:
-    st.markdown("## ☕ Robusta Lakehouse")
-    st.caption("Gold Data Marts · Apache Iceberg")
-    page = st.radio("Trang phân tích", list(NAMES), label_visibility="collapsed")
-    st.divider()
-    if st.button("↻ Tải lại Parquet", use_container_width=True):
+    st.markdown("## ☕ Cà phê Robusta")
+    for heading, items in (("Đọc biểu đồ thị trường", [name for name in NAMES if name != TITLE]),
+                           ("Dự báo và hỗ trợ quyết định", [TITLE])):
+        st.markdown(f"### {heading}")
+        for item in items:
+            st.button(item, key=f"dashboard_nav_{item}", width="stretch",
+                      type="primary" if item == page else "tertiary",
+                      on_click=st.session_state.update, args=({"dashboard_page": item},))
+    if NAMES[page] is not None and st.button("Tải lại dữ liệu", width="stretch"):
         read_mart.clear()
         st.rerun()
 
-if page == "Phòng biểu đồ":
-    from custom_charts import render_custom_charts
-    render_custom_charts(DATA_DIR, read_mart)
+if page == TITLE:
+    render_price_dashboard()
     st.stop()
 
-st.title("☕ Vietnam Robusta Coffee")
-st.caption(f"{page} · Nguồn: {NAMES[page]} · Dữ liệu xuất Parquet (không phải luồng realtime)")
+if page == "So sánh thị trường":
+    from market_board import render_market_board
+
+    render_market_board(read_mart)
+    st.stop()
+
+if page == "Theo dõi thị trường":
+    from market_overview import render_market_overview
+
+    render_market_overview(DATA_DIR / "mart_coffee_supply_demand")
+    st.stop()
+
+if page == "Phòng biểu đồ":
+    from custom_charts import render_custom_charts
+
+    if not any(DATA_DIR.glob("*/*.parquet")):
+        page_header("Phòng phân tích biểu đồ")
+        st.info("Chưa có bản xuất Parquet để dựng biểu đồ.")
+    else:
+        render_custom_charts(DATA_DIR, read_mart)
+    st.stop()
+
+page_header(page, f"Nguồn: {NAMES[page]} · Bản xuất Parquet")
 try:
     df = read_mart(NAMES[page])
-except Exception as e:
-    st.error(str(e))
+except FileNotFoundError:
+    st.info("Chưa có bản xuất Parquet để hiển thị số liệu trên trang này.")
+    st.caption(f"Bảng cần bổ sung: {NAMES[page]}")
     st.stop()
+except Exception as exc:
+    st.error(str(exc))
+    st.stop()
+
+filter_panel = st.container(border=True, horizontal=True, gap="medium")
 
 if page == "Tổng quan":
     df = time_filter(df)
@@ -199,8 +267,10 @@ elif page == "Xu hướng giá":
     b.metric("Thay đổi", f"{n(last.price_change_pct, 3)}%")
     c.metric("MA30", f"{n(last.ma30_vnd_kg)} đ/kg")
     d.metric("Độ lệch chuẩn 30 quan sát", n(last.volatility30_vnd_kg, 1))
-    view_chart(px.line(x, x="market_date", y=["coffee_price_vnd_kg", "ma7_vnd_kg", "ma30_vnd_kg"], title="Giá cà phê · MA7 và MA30 (theo số quan sát)", labels={"value":"VND/kg", "market_date":"Ngày", "variable":"Chỉ số"}))
-    view_chart(px.bar(x, x="market_date", y="price_change_pct", title="Biến động giá (%)", labels={"market_date":"Ngày", "price_change_pct":"%"}))
+    view_chart_pair(
+        px.line(x, x="market_date", y=["coffee_price_vnd_kg", "ma7_vnd_kg", "ma30_vnd_kg"], title="Giá cà phê · MA7 và MA30 (theo số quan sát)", labels={"value":"VND/kg", "market_date":"Ngày", "variable":"Chỉ số"}),
+        px.bar(x, x="market_date", y="price_change_pct", title="Biến động giá (%)", labels={"market_date":"Ngày", "price_change_pct":"%"}),
+    )
 
 elif page == "Nội địa & London":
     df = time_filter(df)
@@ -215,8 +285,10 @@ elif page == "Nội địa & London":
     a.metric("Giá nội địa", f"{n(last.domestic_price_vnd_kg)} đ/kg")
     b.metric("Biến động nội địa", f"{n(last.domestic_change_pct, 3)}%")
     c.metric("Biến động futures", f"{n(last.futures_avg_change_pct, 3)}%")
-    view_chart(px.line(x.sort_values("market_date"), x="market_date", y=["domestic_change_pct", "futures_avg_change_pct"], title="So sánh phần trăm biến động", labels={"value":"%", "market_date":"Ngày", "variable":"Thị trường"}))
-    view_chart(px.line(x.sort_values("market_date"), x="market_date", y="change_gap_percentage_points", title="Chênh lệch biến động (điểm phần trăm)", labels={"market_date":"Ngày", "change_gap_percentage_points":"Điểm %"}))
+    view_chart_pair(
+        px.line(x.sort_values("market_date"), x="market_date", y=["domestic_change_pct", "futures_avg_change_pct"], title="So sánh phần trăm biến động", labels={"value":"%", "market_date":"Ngày", "variable":"Thị trường"}),
+        px.line(x.sort_values("market_date"), x="market_date", y="change_gap_percentage_points", title="Chênh lệch biến động (điểm phần trăm)", labels={"market_date":"Ngày", "change_gap_percentage_points":"Điểm %"}),
+    )
 
 elif page == "Sản xuất":
     df = numeric(df, "coffee_area_thousand_ha", "coffee_production_thousand_tons", "yield_tons_per_ha", "production_growth_pct")
@@ -230,14 +302,20 @@ elif page == "Sản xuất":
     a.metric("Sản lượng năm mới nhất", f"{n(last.coffee_production_thousand_tons, 1)} nghìn tấn")
     b.metric("Diện tích", f"{n(last.coffee_area_thousand_ha, 1)} nghìn ha")
     c.metric("Năng suất", f"{n(last.yield_tons_per_ha, 2)} tấn/ha")
-    view_chart(px.line(df, x="production_year", y=["coffee_production_thousand_tons", "coffee_area_thousand_ha"], markers=True, title="Sản lượng (nghìn tấn) và diện tích (nghìn ha) — hai chỉ số khác đơn vị", labels={"production_year":"Năm", "value":"Nghìn đơn vị", "variable":"Chỉ số"}))
-    view_chart(px.bar(df, x="production_year", y="yield_tons_per_ha", title="Năng suất cà phê", labels={"production_year":"Năm", "yield_tons_per_ha":"Tấn/ha"}))
+    view_chart_pair(
+        px.line(df, x="production_year", y="coffee_production_thousand_tons", markers=True,
+                title="Sản lượng cà phê", labels={"production_year": "Năm", "coffee_production_thousand_tons": "Nghìn tấn"}),
+        px.line(df, x="production_year", y="coffee_area_thousand_ha", markers=True,
+                title="Diện tích trồng", labels={"production_year": "Năm", "coffee_area_thousand_ha": "Nghìn ha"}),
+    )
+    view_chart(px.bar(df, x="production_year", y="yield_tons_per_ha", title="Năng suất cà phê",
+                      labels={"production_year": "Năm", "yield_tons_per_ha": "Tấn/ha"}))
     st.caption("Lưu ý trạng thái số liệu sơ bộ/chính thức và các năm không có quan sát.")
     st.dataframe(df[["production_year", "area_publication_status", "production_publication_status", "production_quality_status"]], hide_index=True, use_container_width=True)
 
 elif page == "Xuất khẩu":
     df = numeric(df, "export_value_usd_thousand", "export_growth_yoy_pct", "destination_share_pct")
-    yr = st.sidebar.selectbox("Năm xuất khẩu", sorted(df.export_year.dropna().unique().tolist(), reverse=True), key="export_year")
+    yr = filter_panel.selectbox("Năm xuất khẩu", sorted(df.export_year.dropna().unique().tolist(), reverse=True), key="export_year", width=220)
     df = df[df.export_year == yr]
     product = choices(df, "product_code", "Mã HS", "export_product")
     df = df[df.product_code == product].copy()
@@ -270,18 +348,20 @@ elif page == "Thời tiết":
     a.metric("Ngày có thời tiết", f"{x.rain_sum_mm.notna().sum():,}/{len(x):,}")
     b.metric("Nhiệt độ TB", f"{n(x.temperature_mean_c.mean(), 1)} °C")
     c.metric("Tổng lượng mưa quan sát", f"{n(x.rain_sum_mm.sum(min_count=1), 1)} mm")
-    view_chart(px.line(x, x="market_date", y=["rain_price_corr30", "temperature_price_corr30"], title="Tương quan trượt 30 quan sát với biến động giá", labels={"value":"Hệ số tương quan", "market_date":"Ngày", "variable":"Chỉ số"}))
-    view_chart(px.scatter(x, x="rain_sum_mm", y="price_change_pct", color="temperature_mean_c", title="Lượng mưa và biến động giá", labels={"rain_sum_mm":"Mưa (mm)", "price_change_pct":"Biến động giá (%)", "temperature_mean_c":"Nhiệt độ (°C)"}))
+    view_chart_pair(
+        px.line(x, x="market_date", y=["rain_price_corr30", "temperature_price_corr30"], title="Tương quan trượt 30 quan sát với biến động giá", labels={"value":"Hệ số tương quan", "market_date":"Ngày", "variable":"Chỉ số"}),
+        px.scatter(x, x="rain_sum_mm", y="price_change_pct", color="temperature_mean_c", title="Lượng mưa và biến động giá", labels={"rain_sum_mm":"Mưa (mm)", "price_change_pct":"Biến động giá (%)", "temperature_mean_c":"Nhiệt độ (°C)"}),
+    )
     st.caption("Tương quan không chứng minh quan hệ nhân quả. Những ngày thiếu thời tiết vẫn được giữ trong chuỗi giá.")
 
 elif page == "Nhiên liệu":
     # Filter 177k cross-joined rows before any aggregation.
     source = choices(df, "fuel_source_family", "Nguồn nhiên liệu", "fuel_source", prefer="bbw_fuel")
     df = df[df.fuel_source_family == source]
-    fuel_series = st.sidebar.selectbox("Chuỗi nhiên liệu", sorted(df.fuel_series_key.dropna().unique().tolist()), format_func=lambda k: f"{df.loc[df.fuel_series_key == k, 'fuel_series_code'].iloc[0]} [{int(k)}]", key="fuel_series")
+    fuel_series = filter_panel.selectbox("Chuỗi nhiên liệu", sorted(df.fuel_series_key.dropna().unique().tolist()), format_func=lambda k: f"{df.loc[df.fuel_series_key == k, 'fuel_series_code'].iloc[0]} [{int(k)}]", key="fuel_series", width=260)
     df = df[df.fuel_series_key == fuel_series]
     df = time_filter(df)
-    df = filters_source_province(df, source_col="coffee_source_family", key_prefix="fuel_")
+    df = filters_source_province(df, source_col="coffee_source_family", key_prefix="fuel_coffee_")
     if "price_series_key" in df.columns:
         series = choices(df, "price_series_key", "Mã chuỗi giá cà phê", "fuel_coffee_series")
         df = df[df.price_series_key.astype(str) == series]
@@ -354,12 +434,17 @@ elif page == "Cung & cầu":
     consumption = sum_numeric(x, "domestic_consumption_thousand_bags_60kg")
     stocks = sum_numeric(x, "ending_stocks_thousand_bags_60kg")
 
-    a, b, c, d, e = st.columns(5)
+    if (DATA_DIR / NAMES[page] / "_source.json").is_file():
+        st.caption("Bản cung cầu dựng từ tệp USDA PSD cục bộ, theo quốc gia hoặc vùng và niên vụ.")
+    a, b, c = st.columns(3)
+    d, e, f = st.columns(3)
     a.metric("Sản lượng cà phê", n(production, 1))
     b.metric("Sản lượng Robusta", n(robusta, 1))
     c.metric("Xuất khẩu", n(exports, 1))
     d.metric("Tiêu thụ nội địa", n(consumption, 1))
     e.metric("Tồn kho cuối kỳ", n(stocks, 1))
+    if "imports_thousand_bags_60kg" in x:
+        f.metric("Nhập khẩu", n(sum_numeric(x, "imports_thousand_bags_60kg"), 1))
 
     top = x.sort_values("robusta_production_thousand_bags_60kg", ascending=False).head(15)
     if not top.empty:
@@ -422,8 +507,9 @@ elif page == "Cung & cầu":
     table_cols = [
         "country_name", "production_thousand_bags_60kg",
         "robusta_production_thousand_bags_60kg", "robusta_production_share_pct",
-        "exports_thousand_bags_60kg", "domestic_consumption_thousand_bags_60kg",
-        "ending_stocks_thousand_bags_60kg", "stock_to_use_pct",
+        "exports_thousand_bags_60kg",
+        *(["imports_thousand_bags_60kg"] if "imports_thousand_bags_60kg" in x else []),
+        "domestic_consumption_thousand_bags_60kg", "ending_stocks_thousand_bags_60kg", "stock_to_use_pct",
         "supply_demand_balance_thousand_bags_60kg", "quality_status",
     ]
     st.subheader("Bảng phân tích theo quốc gia")
@@ -550,212 +636,3 @@ elif page == "Truyền dẫn giá & tỷ giá":
     ]
     st.subheader("Bản ghi DM15")
     st.dataframe(x[dm15_cols].tail(500), use_container_width=True, hide_index=True)
-
-
-elif page == "ML Features":
-    required = [
-        "market_date", "province", "price_series_key", "source_family",
-        "domestic_price_vnd_kg", "domestic_return_pct",
-        "price_lag_1_obs_vnd_kg", "price_lag_7_obs_vnd_kg",
-        "price_lag_14_obs_vnd_kg", "price_lag_30_obs_vnd_kg",
-        "price_ma7_vnd_kg", "price_ma30_vnd_kg",
-        "price_volatility30_vnd_kg", "futures_price_usd_per_tonne",
-        "futures_price_vnd_per_kg", "fx_rate_vnd_per_usd",
-        "basis_domestic_minus_futures_vnd_kg",
-        "rolling30_corr_domestic_fx",
-        "weather_temperature_mean_lag_1_obs_c",
-        "weather_rain_sum_lag_1_obs_mm",
-        "fuel_price_vnd_per_unit", "fuel_age_days",
-        "target_next_1_obs_date", "target_next_1_obs_price_vnd_kg",
-        "target_next_1_obs_return_pct", "target_next_7_obs_date",
-        "target_next_7_obs_price_vnd_kg", "target_next_7_obs_return_pct",
-        "is_model_eligible_t1", "is_model_eligible_t7", "quality_status",
-    ]
-    require_columns(df, required, "DM16 / mart_robusta_ml_features_daily")
-    df = time_filter(df)
-    df = optional_filter(df, "source_family", "Nguồn giá cà phê", "dm16_source")
-    df = optional_filter(df, "province", "Tỉnh", "dm16_province")
-    df = optional_filter(df, "price_series_key", "Mã chuỗi giá", "dm16_series")
-    df = numeric(
-        df,
-        "domestic_price_vnd_kg", "domestic_return_pct",
-        "price_lag_1_obs_vnd_kg", "price_lag_7_obs_vnd_kg",
-        "price_lag_14_obs_vnd_kg", "price_lag_30_obs_vnd_kg",
-        "price_ma7_vnd_kg", "price_ma30_vnd_kg",
-        "price_volatility30_vnd_kg", "futures_price_usd_per_tonne",
-        "futures_price_vnd_per_kg", "fx_rate_vnd_per_usd",
-        "basis_domestic_minus_futures_vnd_kg",
-        "rolling30_corr_domestic_fx",
-        "weather_temperature_mean_lag_1_obs_c",
-        "weather_rain_sum_lag_1_obs_mm",
-        "fuel_price_vnd_per_unit", "fuel_age_days",
-        "target_next_1_obs_price_vnd_kg",
-        "target_next_1_obs_return_pct",
-        "target_next_7_obs_price_vnd_kg",
-        "target_next_7_obs_return_pct",
-    )
-    require_data(df)
-    x = df.sort_values(
-        ["market_date", "province", "price_series_key", "source_family"]
-    ).copy()
-    x["series_group"] = (
-        x[["province", "price_series_key", "source_family"]]
-        .astype("string")
-        .fillna("UNKNOWN")
-        .agg(" | ".join, axis=1)
-    )
-    last = x.iloc[-1]
-    eligible1 = x["is_model_eligible_t1"].fillna(False).astype(bool)
-    eligible7 = x["is_model_eligible_t7"].fillna(False).astype(bool)
-
-    st.subheader("Feature engineering và nhãn mục tiêu cho Machine Learning")
-    st.caption("DM16 có grain market_date + province + price_series_key. T1/T7 là 1 và 7 quan sát khả dụng tiếp theo trong cùng chuỗi, không nhất thiết là 1 hoặc 7 ngày lịch.")
-    a, b, c, d = st.columns(4)
-    a.metric("Số bản ghi", f"{len(x):,}")
-    b.metric("Đủ nhãn T+1", f"{eligible1.sum():,} ({eligible1.mean()*100:.1f}%)")
-    c.metric("Đủ nhãn T+7", f"{eligible7.sum():,} ({eligible7.mean()*100:.1f}%)")
-    d.metric("Giá nội địa mới nhất", f"{n(last.domestic_price_vnd_kg)} đ/kg")
-
-    st.info(
-        "Đây là Data Mart chứa feature và target đã căn chỉnh thời gian để huấn luyện/đánh giá mô hình. "
-        "Các cột target_next_* là giá/biến động thực tế ở quan sát tương lai (nhãn), không phải giá dự báo do mô hình tạo ra. "
-        "Chưa có metric dự báo như MAE/RMSE trong DM16."
-    )
-
-    feature_view = x[[
-        "market_date", "province", "price_series_key", "source_family",
-        "series_group", "domestic_price_vnd_kg",
-        "price_ma7_vnd_kg", "price_ma30_vnd_kg",
-    ]].melt(
-        id_vars=[
-            "market_date", "province", "price_series_key",
-            "source_family", "series_group",
-        ],
-        value_vars=[
-            "domestic_price_vnd_kg", "price_ma7_vnd_kg",
-            "price_ma30_vnd_kg",
-        ],
-        var_name="feature",
-        value_name="price_vnd_kg",
-    )
-    feature_view["line_group"] = (
-        feature_view["series_group"].astype(str)
-        + " | "
-        + feature_view["feature"].astype(str)
-    )
-    view_chart(px.line(
-        feature_view,
-        x="market_date",
-        y="price_vnd_kg",
-        color="feature",
-        line_group="line_group",
-        hover_data=["province", "price_series_key", "source_family"],
-        title="Giá nội địa và các đặc trưng trung bình trượt theo từng chuỗi giá",
-        labels={
-            "market_date": "Ngày",
-            "price_vnd_kg": "VND/kg",
-            "feature": "Đặc trưng",
-        },
-    ))
-
-    target_view = x[[
-        "market_date", "province", "price_series_key", "source_family",
-        "series_group", "target_next_1_obs_price_vnd_kg",
-        "target_next_7_obs_price_vnd_kg",
-    ]].melt(
-        id_vars=[
-            "market_date", "province", "price_series_key",
-            "source_family", "series_group",
-        ],
-        var_name="target",
-        value_name="target_price",
-    )
-    target_view["line_group"] = (
-        target_view["series_group"].astype(str)
-        + " | "
-        + target_view["target"].astype(str)
-    )
-    target_view["target"] = target_view["target"].map({
-        "target_next_1_obs_price_vnd_kg": "Giá thực tế T+1 quan sát",
-        "target_next_7_obs_price_vnd_kg": "Giá thực tế T+7 quan sát",
-    })
-    view_chart(px.line(
-        target_view,
-        x="market_date",
-        y="target_price",
-        color="target",
-        line_group="line_group",
-        hover_data=["province", "price_series_key", "source_family"],
-        title="Nhãn mục tiêu tương lai theo từng chuỗi giá",
-        labels={
-            "market_date": "Ngày tạo feature",
-            "target_price": "Giá mục tiêu (VND/kg)",
-            "target": "Nhãn",
-        },
-    ))
-
-    feature_cols = [
-        "domestic_return_pct", "futures_vnd_return_pct",
-        "fx_close_change_pct", "fuel_change_pct",
-        "weather_rain_sum_lag_1_obs_mm",
-        "weather_temperature_mean_lag_1_obs_c",
-        "price_volatility30_vnd_kg",
-        "rolling30_corr_domestic_fx",
-        "basis_domestic_minus_futures_vnd_kg",
-    ]
-    feature_cols = [c for c in feature_cols if c in x.columns]
-    corr_base = x[feature_cols].apply(pd.to_numeric, errors="coerce")
-    corr = corr_base.corr(min_periods=10)
-    if not corr.empty and corr.shape[1] >= 2:
-        view_chart(px.imshow(
-            corr, text_auto=".2f", aspect="auto", zmin=-1, zmax=1,
-            color_continuous_scale="RdBu_r",
-            title="Ma trận tương quan giữa các nhóm đặc trưng",
-        ))
-    else:
-        st.info("Chưa đủ dữ liệu hợp lệ để tính ma trận tương quan.")
-
-    left, right = st.columns(2)
-    with left:
-        scatter = x.dropna(subset=["price_volatility30_vnd_kg", "target_next_1_obs_return_pct"])
-        if not scatter.empty:
-            view_chart(px.scatter(
-                scatter, x="price_volatility30_vnd_kg", y="target_next_1_obs_return_pct",
-                color="province", title="Biến động giá 30 quan sát và lợi suất mục tiêu T+1",
-                labels={"price_volatility30_vnd_kg": "Độ lệch chuẩn giá 30 quan sát (VND/kg)", "target_next_1_obs_return_pct": "Lợi suất T+1 (%)", "province": "Tỉnh"},
-            ))
-    with right:
-        scatter = x.dropna(subset=["price_volatility30_vnd_kg", "target_next_7_obs_return_pct"])
-        if not scatter.empty:
-            view_chart(px.scatter(
-                scatter, x="price_volatility30_vnd_kg", y="target_next_7_obs_return_pct",
-                color="province", title="Biến động giá 30 quan sát và lợi suất mục tiêu T+7",
-                labels={"price_volatility30_vnd_kg": "Độ lệch chuẩn giá 30 quan sát (VND/kg)", "target_next_7_obs_return_pct": "Lợi suất T+7 (%)", "province": "Tỉnh"},
-            ))
-
-    coverage = pd.DataFrame({
-        "Nhóm đặc trưng": ["FX USD/VND", "Thời tiết trễ 1 quan sát", "Nhiên liệu"],
-        "Số dòng có dữ liệu": [
-            x["fx_rate_vnd_per_usd"].notna().sum(),
-            x[["weather_temperature_mean_lag_1_obs_c", "weather_rain_sum_lag_1_obs_mm"]].notna().any(axis=1).sum(),
-            x["fuel_price_vnd_per_unit"].notna().sum(),
-        ],
-    })
-    coverage["Tỷ lệ phủ (%)"] = coverage["Số dòng có dữ liệu"] / len(x) * 100
-    st.subheader("Độ phủ dữ liệu của các nhóm feature")
-    st.dataframe(coverage, hide_index=True, use_container_width=True)
-
-    target_cols = [
-        "market_date", "province", "source_family", "domestic_price_vnd_kg",
-        "target_next_1_obs_date", "target_next_1_obs_price_vnd_kg",
-        "target_next_1_obs_return_pct", "is_model_eligible_t1",
-        "target_next_7_obs_date", "target_next_7_obs_price_vnd_kg",
-        "target_next_7_obs_return_pct", "is_model_eligible_t7", "quality_status",
-    ]
-    st.subheader("Kiểm tra nhãn và điều kiện đưa vào mô hình")
-    st.dataframe(x[target_cols].tail(500), use_container_width=True, hide_index=True)
-
-st.divider()
-with st.expander("Xem dữ liệu đang lọc"):
-    st.dataframe(df.head(1000), use_container_width=True, hide_index=True)
-st.caption("Dữ liệu đang đọc từ bản xuất Parquet tại dashboard/data. Để cập nhật, chạy export_marts.py rồi nhấn 'Tải lại Parquet'.")

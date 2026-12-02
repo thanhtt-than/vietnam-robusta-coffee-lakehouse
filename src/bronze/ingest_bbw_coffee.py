@@ -11,8 +11,6 @@ are backfilled once; the most recent N days are refreshed as daily windows.
 from __future__ import annotations
 
 import argparse
-import json
-import time
 import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -22,7 +20,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from src.bronze.bbw_incremental import run_incremental
-from src.bronze.metadata import upload_bytes_and_metadata
+from src.bronze.metadata import upload_bytes_and_metadata, utc_now
 from src.bronze.run_logging import start_run, finish_run, save_run
 from src.bronze.minio_client import get_bucket_name, get_minio_client
 
@@ -92,6 +90,9 @@ def request_page(
     api_meta = payload.get("meta") or {}
     if not isinstance(api_meta, dict):
         raise RuntimeError("Unexpected BBW COFFEE schema: meta is not an object")
+    snapshot_mode = api_meta.get("snapshot_mode")
+    if snapshot_mode is not None and snapshot_mode != "date_range":
+        raise RuntimeError(f"Unexpected BBW snapshot mode: {snapshot_mode}")
     current_page = api_meta.get("current_page")
     if current_page is not None and int(current_page) != page:
         raise RuntimeError(
@@ -176,6 +177,14 @@ def main():
             raise RuntimeError(f"MinIO bucket not found: {bucket}")
         session = http_session()
 
+        response_seen_at = None
+
+        def fetch_page(start, stop, page, limit):
+            nonlocal response_seen_at
+            response = request_page(session, start, stop, page, limit)
+            response_seen_at = utc_now().isoformat()
+            return response
+
         def upload_page(
             raw, payload, url, window_start, window_end,
             page, last_page, is_refresh, limit,
@@ -204,6 +213,7 @@ def main():
                     "records": len(payload["data"]),
                     "total": meta.get("total"),
                     "snapshot_mode": meta.get("snapshot_mode"),
+                    "response_seen_at_utc": response_seen_at,
                     "is_refresh": is_refresh,
                     "is_current_day_window": window_start <= today <= window_end,
                     "note": "Quotes for current day may change after collection",
@@ -226,9 +236,7 @@ def main():
             refresh_days=args.refresh_days,
             limit=args.limit,
             dry_run=args.dry_run,
-            request_page=lambda start, stop, page, limit: request_page(
-                session, start, stop, page, limit
-            ),
+            request_page=fetch_page,
             upload_page=upload_page,
             sleep_seconds=args.sleep,
         )

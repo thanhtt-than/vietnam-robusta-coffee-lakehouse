@@ -1,0 +1,31 @@
+{
+  "protocol_id": "ML1-BBW-PROSPECTIVE-60-v1",
+  "state": "BLOCKED_SOURCE_AND_MODEL_FREEZE",
+  "start_date": null,
+  "frozen_at_utc": null,
+  "source_qualified": false,
+  "futures_source": "giacaphe",
+  "futures_series": null,
+  "model_artifact": null,
+  "model_sha256": null,
+  "plan": {
+    "enrollment": "First 60 distinct canonical BBW quote dates per province from first Monday strictly after freeze; finalize each date at 00:00 Vietnam on D+3; include dates with missing predictions or exogenous data",
+    "release_window_vietnam": "21:45\u201323:00",
+    "forecast_origin": "actual BBW Naive issue timestamp within release window; candidate must be recorded within 15 minutes using evidence known at origin",
+    "horizon": 7,
+    "features": [
+      "price_vnd_kg",
+      "lag_1",
+      "lag_7",
+      "rolling_mean_7",
+      "rolling_std_7",
+      "futures"
+    ],
+    "fit": "Ridge(alpha=10) with StandardScaler per province; fixed fit before enrollment; at least 60 fully evidenced training origins per province; labels must be observed strictly before fit cutoff",
+    "futures_series_rule": "Freeze a qualified contract or a documented deterministic roll with continuous training and live semantics before activation",
+    "fx": "Capture only; excluded from the v1 candidate",
+    "missing_data": "No candidate when features are absent or futures observation is older than seven local days. Do not remove or replace the BBW slot",
+    "late_data": "No retroactive issues. Revisions first seen after forecast_origin are excluded. Score with first observed price of the seventh eligible later BBW observation in the same series according to the unchanged Naive ledger"
+  },
+  "required_futures_quality": "VERIFIED_SESSION_SETTLEMENT"
+}

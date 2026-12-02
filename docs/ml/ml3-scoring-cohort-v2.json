@@ -1,0 +1,234 @@
+{
+  "as_of": "2026-11-23T00:09:24.611625+07:00",
+  "label": "backtest point-in-time trên tập con",
+  "origins": [
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-03-01T00:00:00+07:00",
+      "abs_error_tonnes": 11866,
+      "abs_error_usd": 174106907
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 70184,
+      "abs_error_usd": 45426564
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 64172,
+      "abs_error_usd": 27027109
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 24312,
+      "abs_error_usd": 106318892
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-07-01T00:00:00+07:00",
+      "abs_error_tonnes": 8621,
+      "abs_error_usd": 158947055
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-08-01T00:00:00+07:00",
+      "abs_error_tonnes": 192,
+      "abs_error_usd": 117152269
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-09-01T00:00:00+07:00",
+      "abs_error_tonnes": 2801,
+      "abs_error_usd": 106770685
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-10-01T00:00:00+07:00",
+      "abs_error_tonnes": 54973,
+      "abs_error_usd": 889217
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2024-11-01T00:00:00+07:00",
+      "abs_error_tonnes": 79500,
+      "abs_error_usd": 87414569
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 74616,
+      "abs_error_usd": 541919757
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 48002,
+      "abs_error_usd": 360191433
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 25590,
+      "abs_error_usd": 186349864
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-07-01T00:00:00+07:00",
+      "abs_error_tonnes": 17682,
+      "abs_error_usd": 91457121
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-08-01T00:00:00+07:00",
+      "abs_error_tonnes": 32010,
+      "abs_error_usd": 186379657
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-09-01T00:00:00+07:00",
+      "abs_error_tonnes": 24680,
+      "abs_error_usd": 142656243
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-10-01T00:00:00+07:00",
+      "abs_error_tonnes": 31845,
+      "abs_error_usd": 189157068
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2025-11-01T00:00:00+07:00",
+      "abs_error_tonnes": 55312,
+      "abs_error_usd": 261435915
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2026-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 10585,
+      "abs_error_usd": 240620873
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2026-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 2913,
+      "abs_error_usd": 130174585
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2026-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 39582,
+      "abs_error_usd": 49663574
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2026-07-01T00:00:00+07:00",
+      "abs_error_tonnes": 36143,
+      "abs_error_usd": 47292657
+    },
+    {
+      "horizon_months": 1,
+      "forecast_origin": "2026-08-01T00:00:00+07:00",
+      "abs_error_tonnes": 39348,
+      "abs_error_usd": 81263131
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-03-01T00:00:00+07:00",
+      "abs_error_tonnes": 64172,
+      "abs_error_usd": 27027109
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 24312,
+      "abs_error_usd": 106318892
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 8621,
+      "abs_error_usd": 158947055
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 192,
+      "abs_error_usd": 117152269
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-07-01T00:00:00+07:00",
+      "abs_error_tonnes": 2801,
+      "abs_error_usd": 106770685
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-08-01T00:00:00+07:00",
+      "abs_error_tonnes": 54973,
+      "abs_error_usd": 889217
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2024-09-01T00:00:00+07:00",
+      "abs_error_tonnes": 79500,
+      "abs_error_usd": 87414569
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 25590,
+      "abs_error_usd": 186349864
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 17682,
+      "abs_error_usd": 91457121
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 32010,
+      "abs_error_usd": 186379657
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-07-01T00:00:00+07:00",
+      "abs_error_tonnes": 24680,
+      "abs_error_usd": 142656243
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-08-01T00:00:00+07:00",
+      "abs_error_tonnes": 31845,
+      "abs_error_usd": 189157068
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2025-09-01T00:00:00+07:00",
+      "abs_error_tonnes": 55312,
+      "abs_error_usd": 261435915
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2026-04-01T00:00:00+07:00",
+      "abs_error_tonnes": 39582,
+      "abs_error_usd": 49663574
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2026-05-01T00:00:00+07:00",
+      "abs_error_tonnes": 36143,
+      "abs_error_usd": 47292657
+    },
+    {
+      "horizon_months": 3,
+      "forecast_origin": "2026-06-01T00:00:00+07:00",
+      "abs_error_tonnes": 39348,
+      "abs_error_usd": 81263131
+    }
+  ]
+}
