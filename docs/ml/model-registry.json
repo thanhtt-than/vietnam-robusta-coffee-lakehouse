@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "base_commit": "7b52999d4cbdab6c627f0a084cd9ec5c6c3e522b",
+  "code_revision_status": "UNCOMMITTED_WORKTREE",
+  "models": [
+    {
+      "model_id": "ml1-bbw-last-value-pilot-v1",
+      "task": "ML1",
+      "algorithm": "Last-value Naive",
+      "status": "LIVE_PILOT",
+      "official_inference": false,
+      "dataset": "Verified BBW API-response snapshots",
+      "artifact": "output/ml/bbw_forward_price.sqlite",
+      "selection": "Baseline reference while prospective scoring is pending"
+    },
+    {
+      "model_id": "ml1-bbw-price-validation-v2",
+      "task": "ML1",
+      "algorithm": "Last-value Naive / Ridge / LightGBM",
+      "status": "VALIDATION_SENSITIVITY_ONLY",
+      "official_inference": false,
+      "dataset": "src/ml/datasets/price_dataset_v1.csv",
+      "split": "Monthly expanding folds; evaluation labels available before 2026-07-01",
+      "config": {"assumed_delay_days": 1, "interval_target": 0.9, "calibration_days": 60, "seed": 42},
+      "artifact": "output/ml/price_interval_validation/metrics_by_fold.csv",
+      "selection": "No promotion"
+    },
+    {
+      "model_id": "ml2-historical-rate-v1",
+      "task": "ML2",
+      "algorithm": "Historical event rate",
+      "status": "VALIDATION_SELECTED_SENSITIVITY_ONLY",
+      "official_inference": false,
+      "dataset": "Historical BBW snapshot",
+      "split": "2026-07-01 holdout boundary",
+      "artifact": "output/ml/additional_sensitivity/holdout_comparison.csv",
+      "selection": "Selected for both targets in four provinces"
+    },
+    {
+      "model_id": "ml3-seasonal-naive-v1",
+      "task": "ML3",
+      "algorithm": "Seasonal Naive",
+      "status": "HISTORICAL_SENSITIVITY_ONLY",
+      "official_inference": false,
+      "dataset": "ALL_MARKETS national export source CSVs",
+      "split": "2025-07-01 holdout boundary",
+      "artifact": "output/ml/additional_sensitivity/holdout_comparison.csv",
+      "selection": "Selected in three of four groups; Ridge for value +1 underperformed on holdout"
+    },
+    {
+      "model_id": "ml4-ridge-v1",
+      "task": "ML4",
+      "algorithm": "Ridge",
+      "status": "VALIDATION_SELECTED_HOLDOUT_UNDERPERFORMED",
+      "official_inference": false,
+      "dataset": "Historical BBW snapshot",
+      "split": "2026-07-01 holdout boundary",
+      "artifact": "output/ml/additional_sensitivity/holdout_comparison.csv",
+      "selection": "Selected in four provinces; historical volatility remains the reference"
+    }
+  ]
+}

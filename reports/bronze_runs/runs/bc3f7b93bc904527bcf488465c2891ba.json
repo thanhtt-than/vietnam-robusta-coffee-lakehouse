@@ -1,0 +1,19 @@
+{
+  "run_id": "bc3f7b93bc904527bcf488465c2891ba",
+  "domain": "coffee_prices",
+  "source": "bbw_coffee",
+  "started_at_utc": "2026-11-22T17:02:03.875267+00:00",
+  "finished_at_utc": "2026-11-22T17:02:19.840586+00:00",
+  "status": "SUCCESS",
+  "batch_id": "20261123t000203_ba2e6d54",
+  "raw_object_key": null,
+  "metadata_object_key": null,
+  "size_bytes": null,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "api_calls": 1,
+    "uploaded_pages": 1,
+    "skipped_pages": 0
+  }
+}

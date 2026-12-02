@@ -10,6 +10,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
+from dashboard_layout import chart_card, page_header
+
 MARTS = {
     'Tổng quan thị trường': 'mart_coffee_market_daily',
     'Xu hướng giá': 'mart_coffee_price_trends',
@@ -175,7 +177,7 @@ def _one_mart(read_mart):
     fig = _plot(series, plot_df, x, chosen, chart, dual)
     if fig is not None:
         fig.update_layout(height=540, template='plotly_white', margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        chart_card(fig)
     st.caption(f'{len(df):,} dòng sau lọc; {len(series):,} nhóm. Tương quan không hàm ý quan hệ nhân quả.')
     with st.expander('Dữ liệu dùng để vẽ'):
         st.dataframe(series.head(1000), use_container_width=True, hide_index=True)
@@ -253,7 +255,7 @@ def _cross_mart(read_mart):
     else:
         fig = px.scatter(merged, x=cols[0], y=cols[1], hover_data=['market_date'])
     fig.update_layout(height=540, template='plotly_white', margin=dict(l=10, r=10, t=35, b=10))
-    st.plotly_chart(fig, use_container_width=True)
+    chart_card(fig)
     st.caption(f'{len(merged):,} ngày có dữ liệu ở cả hai chuỗi. Hai trục Y khác đơn vị chỉ để so sánh xu hướng; '
                'không suy ra quan hệ nhân quả.')
     with st.expander('Dữ liệu ghép'):
@@ -263,7 +265,7 @@ def _cross_mart(read_mart):
 
 
 def render_custom_charts(data_dir, read_mart):
-    st.title('📊 Phòng phân tích biểu đồ')
+    page_header('📊 Phòng phân tích biểu đồ')
     st.caption('Tùy chọn biểu đồ và kết hợp chỉ số từ 8 Data Mart • Nguồn: bản xuất Parquet')
     tab1, tab2 = st.tabs(['Thiết kế biểu đồ', 'Kết hợp chỉ số từ hai Data Mart'])
     with tab1:
