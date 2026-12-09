@@ -39,7 +39,8 @@ COLUMNS = [
 ]
 
 BUSINESS_COLUMNS = [
-    name for name in COLUMNS if name != "gold_processed_at"
+    name for name in COLUMNS
+    if name not in {"gold_processed_at", "raw_observation_count"}
 ]
 
 spark = (
@@ -307,6 +308,40 @@ try:
 
         print("FACT_FUTURES_PRICE_VALIDATED", flush=True)
 
+        if "--audit-gold" in sys.argv[1:]:
+            stored = spark.table(TARGET)
+            key = "futures_fact_key"
+            comparison = fact.alias("incoming").join(
+                stored.alias("stored"), key, "inner"
+            )
+            differences = []
+
+            for name in COLUMNS:
+                if name in {key, "gold_processed_at"}:
+                    continue
+                new = F.col(f"incoming.{name}")
+                old = F.col(f"stored.{name}")
+                differences.append(F.when(
+                    ~new.eqNullSafe(old),
+                    F.struct(
+                        F.lit(name).alias("column"),
+                        old.cast("string").alias("gold"),
+                        new.cast("string").alias("incoming"),
+                    ),
+                ))
+
+            diff = (
+                comparison.select(key, F.explode(F.array(*differences)).alias("diff"))
+                .where(F.col("diff").isNotNull())
+                .select(key, "diff.*")
+            )
+            diff.groupBy("column").count().orderBy("column").show(30, truncate=False)
+            diff.orderBy(key, "column").show(50, truncate=False)
+            print("FACT_FUTURES_NEW_RECORDS:", fact.join(
+                stored.select(key), key, "left_anti",
+            ).count(), flush=True)
+            sys.exit(0)
+
         if "--write" in sys.argv[1:]:
             spark.sql("CREATE NAMESPACE IF NOT EXISTS lakehouse.gold")
 
@@ -366,7 +401,8 @@ try:
                 )
 
             # Refuse to change any previously stored business or lineage values.
-            # gold_processed_at is excluded because it records processing time.
+            # Processing time and the raw count describe the original insert.
+            # Silver can observe more raw rows without changing the stored quote.
             comparison = fact.alias("incoming").join(
                 existing.alias("stored"),
                 on="futures_fact_key",

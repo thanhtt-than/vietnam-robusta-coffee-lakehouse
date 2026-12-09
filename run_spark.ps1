@@ -49,9 +49,16 @@ $SparkCommand = @(
     $ContainerScript
 ) + @($ScriptArgs)
 
-& docker @SparkCommand
+$previousErrorActionPreference = $ErrorActionPreference
 
-$ExitCode = $LASTEXITCODE
+try {
+    $ErrorActionPreference = 'Continue'
+    & docker @SparkCommand
+    $ExitCode = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+}
 
 if ($ExitCode -ne 0) {
     throw "Spark job failed with exit code $ExitCode"

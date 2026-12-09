@@ -78,7 +78,7 @@ with DAG(
         "create missing Data Marts only"
     ),
     start_date=datetime(2026, 11, 20, tzinfo=TZ),
-    schedule="0 6 * * 1-5",
+    schedule="0 6 * * *",
     catchup=False,
     max_active_runs=1,
     max_active_tasks=1,
@@ -116,8 +116,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             task("ingest_open_meteo", python_job(
                 "src/bronze/ingest_open_meteo.py",
                 ["--station", "all", "--refresh-days", "3"]), 90),
-            task("crawl_vicofa", python_job(
-                "src/bronze/crawl_vicofa.py", ["--allow-stale"]), 45),
             task("ingest_googlefinance_fx", python_job(
                 "src/bronze/ingest_googlefinance_fx.py"), 30),
             task("ingest_giacaphe_london", python_job(
@@ -133,7 +131,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             task("bronze_domestic_prices", spark("src/iceberg/bronze_domestic_prices.py")),
             task("bronze_fuel", spark("src/iceberg/bronze_fuel.py")),
             task("bronze_weather", spark("src/iceberg/bronze_weather.py")),
-            task("bronze_vicofa", spark("src/iceberg/bronze_vicofa.py")),
             task("bronze_exchange_rate", spark(
                 "src/iceberg/bronze_exchange_rate.py"), 60),
             task("bronze_london_futures", spark(
@@ -151,7 +148,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             ("silver_historical_stats", "src/iceberg/silver_historical_stats.py"),
             ("silver_london_futures", "src/iceberg/silver_london_futures.py"),
             ("silver_robusta_stock", "src/iceberg/silver_robusta_stock.py"),
-            ("silver_vicofa_articles", "src/iceberg/silver_vicofa_articles.py"),
             ("silver_weather_daily", "src/iceberg/silver_weather_daily.py"),
         ]
         chain(*[
@@ -184,7 +180,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             ("gold_fact_robusta_stock_port", "src/iceberg/gold_fact_robusta_stock_port.py"),
             ("gold_fact_robusta_stock_totals", "src/iceberg/gold_fact_robusta_stock_totals.py"),
             ("gold_fact_weather_daily", "src/iceberg/gold_fact_weather_daily.py"),
-            ("gold_fact_news_topic", "src/iceberg/gold_fact_news_topic.py"),
         ]
         chain(*[
             task(tid, spark(path, ["--write"]))
@@ -203,7 +198,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             ("mart_coffee_trade_monthly", "src/gold/marts/build_mart_coffee_trade_monthly.py", "lakehouse.gold.mart_coffee_trade_monthly"),
             ("mart_fuel_price_impact", "src/gold/marts/build_mart_fuel_price_impact.py", "lakehouse.gold.mart_fuel_price_impact"),
             ("mart_futures_domestic_spread", "src/gold/marts/build_mart_futures_domestic_spread.py", "lakehouse.gold.mart_futures_domestic_spread"),
-            ("mart_market_news_analytics", "src/gold/marts/build_mart_market_news_analytics.py", "lakehouse.gold.mart_market_news_analytics"),
             ("mart_robusta_fx_price_transmission", "src/gold/marts/build_mart_robusta_fx_price_transmission.py", "lakehouse.gold.mart_robusta_fx_price_transmission"),
             ("mart_robusta_stock_analysis", "src/gold/marts/build_mart_robusta_stock_analysis.py", "lakehouse.gold.mart_robusta_stock_analysis"),
             ("mart_weather_price_impact", "src/gold/marts/build_mart_weather_price_impact.py", "lakehouse.gold.mart_weather_price_impact"),

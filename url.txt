@@ -1,0 +1,11 @@
+web https://bbw.vn/ lấy api hằng ngày để lấy giá xăng, cà phê 4 tỉnh
+google finance để lấy api tỷ giá
+nso.gov lấy những dữ liệu xuất khẩu theo tháng và các dữ liệu về diện tích trồng, sản lượng
+fas.usda.gov lấy dữ liệu về psd của cà phê
+https://data.mendeley.com/datasets/p8fhcw59b7/3 lấy dữ liệu lịch sử giá cà phê và giá xăng, tỉ giá, thời tiết
+open-meteo lấy dữ liệu thời tiết, lượng mưa,.. 4 tỉnh 
+web giacaphe dùng để crawl dữ liệu giá cà phê robusta london hằng ngày
+investing.com dùng để lấy giá lịch sử của robusta london
+ice.com dùng để lấy báo cáo stock của robusta
+https://sotay.ispae.vn/vn/DanhMuc.aspx?id=104 lấy diện tích, năng suất,sản lượng,....
+vicofa lấy dữ liệu về các bài báo, tin tức về thị trường cà phê ở việt nam (nhưng phần này chưa thực sự phân tích sâu)

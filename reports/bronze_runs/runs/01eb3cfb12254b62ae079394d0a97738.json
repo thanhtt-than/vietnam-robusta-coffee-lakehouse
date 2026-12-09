@@ -1,0 +1,23 @@
+{
+  "run_id": "01eb3cfb12254b62ae079394d0a97738",
+  "domain": "vicofa",
+  "source": "vicofa_website",
+  "started_at_utc": "2026-12-09T07:35:53.775130+00:00",
+  "finished_at_utc": "2026-12-09T07:36:25.408137+00:00",
+  "status": "SUCCESS",
+  "batch_id": null,
+  "raw_object_key": null,
+  "metadata_object_key": null,
+  "size_bytes": null,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "pages_scanned": 4,
+    "known_articles": 1225,
+    "new_articles": 1,
+    "new_detail_records": 1,
+    "uploaded_snapshots": 1,
+    "used_existing_checkpoint": 1,
+    "stale_fallback": 0
+  }
+}

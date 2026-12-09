@@ -33,7 +33,6 @@ try:
         ("fuel_price_observations", "quote_date"),
         ("weather_daily", "observation_date"),
         ("london_futures_daily", "trade_date"),
-        ("vicofa_articles", "published_date"),
         ("robusta_stock_port_daily", "cutoff_date"),
         ("robusta_stock_totals_daily", "cutoff_date"),  
     ]
@@ -169,13 +168,6 @@ try:
         "lakehouse.bronze.coffee_statistics_raw"
     ).select(F.col("source").alias("source_code"))
     sources = sources.unionByName(statistics_sources)
-
-    sources = sources.unionByName(
-        spark.createDataFrame(
-            [("vicofa_website",)],
-            ["source_code"]
-        )
-    )
 
     sources = (
         sources
