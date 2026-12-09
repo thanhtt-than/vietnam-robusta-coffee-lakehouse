@@ -17,13 +17,11 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 expected = {
-    "dim_article": 1218,
     "dim_date": 9862,
     "dim_destination": 162,
     "dim_fuel_series": 58,
     "dim_geography": 5,
     "dim_hs_product": 1,
-    "dim_news_topic": 9,
     "dim_price_series": 12,
     "dim_source": 14,
     "dim_weather_location": 12,
@@ -32,7 +30,6 @@ expected = {
     "fact_export": 3888,
     "fact_fuel_price": 1704,
     "fact_futures_price": 4755,
-    "fact_news_topic": 1472,
     "fact_production": 19,
     "fact_weather_daily": 97620,
 }

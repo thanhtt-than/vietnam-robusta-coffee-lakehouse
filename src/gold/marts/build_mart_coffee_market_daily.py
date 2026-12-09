@@ -7,7 +7,6 @@ SOURCES = {
     "weather": "lakehouse.silver.weather_daily",
     "fuel": "lakehouse.silver.fuel_price_observations",
     "futures": "lakehouse.silver.london_futures_daily",
-    "news": "lakehouse.silver.vicofa_articles",
 }
 
 TARGET = "lakehouse.gold.mart_coffee_market_daily"

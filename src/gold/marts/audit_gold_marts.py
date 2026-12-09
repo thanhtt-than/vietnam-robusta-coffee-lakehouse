@@ -24,7 +24,6 @@ MARTS = [
     "mart_coffee_export_annual",
     "mart_weather_price_impact",
     "mart_fuel_price_impact",
-    "mart_market_news_analytics",
 ]
 
 SUPPORTING_TABLES = [
@@ -40,7 +39,6 @@ SUPPORTING_TABLES = [
     "fact_psd",
     "fact_export",
     "fact_production",
-    "fact_news_topic",
     "dim_date",
     "dim_geography",
     "dim_price_series",

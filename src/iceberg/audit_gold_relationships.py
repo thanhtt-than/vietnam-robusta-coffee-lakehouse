@@ -21,7 +21,6 @@ from pyspark.sql import SparkSession, functions as F
 
 
 EXPECTED_GOLD = [
-    "dim_article",
     "dim_coffee_exporter",
     "dim_coffee_product",
     "dim_currency_pair",
@@ -30,7 +29,6 @@ EXPECTED_GOLD = [
     "dim_fuel_series",
     "dim_geography",
     "dim_hs_product",
-    "dim_news_topic",
     "dim_port",
     "dim_price_series",
     "dim_source",
@@ -43,7 +41,6 @@ EXPECTED_GOLD = [
     "fact_fuel_price",
     "fact_futures_price",
     "fact_global_coffee_exports",
-    "fact_news_topic",
     "fact_production",
     "fact_production_v1_backup",
     "fact_production_v2_staging",
@@ -56,7 +53,6 @@ EXPECTED_GOLD = [
 
 
 PK = {
-    "dim_article": "article_key",
     "dim_coffee_exporter": "exporter_key",
     "dim_coffee_product": "coffee_product_key",
     "dim_currency_pair": "currency_pair_key",
@@ -65,7 +61,6 @@ PK = {
     "dim_fuel_series": "fuel_series_key",
     "dim_geography": "geography_key",
     "dim_hs_product": "hs_product_key",
-    "dim_news_topic": "topic_key",
     "dim_port": "port_key",
     "dim_price_series": "price_series_key",
     "dim_source": "source_key",
@@ -78,7 +73,6 @@ PK = {
     "fact_fuel_price": "fuel_fact_key",
     "fact_futures_price": "futures_fact_key",
     "fact_global_coffee_exports": "export_fact_id",
-    "fact_news_topic": "news_topic_fact_key",
     "fact_production": "production_fact_key",
     "fact_production_v1_backup": "production_fact_key",
     "fact_production_v2_staging": "production_fact_key",
@@ -89,7 +83,6 @@ PK = {
 }
 
 NATURAL_KEYS = {
-    "dim_article": "article_id",
     "dim_coffee_exporter": "exporter_code",
     "dim_coffee_product": "product_code",
     "dim_currency_pair": "currency_pair",
@@ -98,7 +91,6 @@ NATURAL_KEYS = {
     "dim_fuel_series": "fuel_series_id",
     "dim_geography": "geography_code",
     "dim_hs_product": "product_code",
-    "dim_news_topic": "topic_code",
     "dim_port": "port_id",
     "dim_price_series": "series_code",
     "dim_source": "source_code",
@@ -127,8 +119,6 @@ FK_TARGETS = {
     "fuel_series_key": ("dim_fuel_series", "fuel_series_key"),
     "destination_key": ("dim_destination", "destination_key"),
     "hs_product_key": ("dim_hs_product", "hs_product_key"),
-    "article_key": ("dim_article", "article_key"),
-    "topic_key": ("dim_news_topic", "topic_key"),
     "port_key": ("dim_port", "port_key"),
     "coffee_product_key": (
         "dim_coffee_product", "coffee_product_key"
@@ -184,13 +174,11 @@ SILVER_TO_BRONZE_HINTS = {
     "london_futures_daily": ["london_futures_raw"],
     "robusta_stock_port_daily": ["robusta_stock_raw"],
     "robusta_stock_totals_daily": ["robusta_stock_raw"],
-    "vicofa_articles": ["vicofa_articles_raw"],
     "weather_daily": ["weather_raw"],
     "global_coffee_exports": ["global_coffee_exports_raw"],
 }
 
 OPTIONAL_FKS = {
-    ("fact_news_topic", "date_key"),
     ("fact_production", "area_source_key"),
     ("fact_production", "production_source_key"),
     ("fact_production_v2_staging", "area_source_key"),

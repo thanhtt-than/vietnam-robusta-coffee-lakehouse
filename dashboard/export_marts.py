@@ -19,7 +19,6 @@ MARTS = [
     "mart_coffee_export_annual",
     "mart_weather_price_impact",
     "mart_fuel_price_impact",
-    "mart_market_news_analytics",
     # Final deep-analysis marts
     "mart_coffee_supply_demand",              # DM11
     "mart_robusta_fx_price_transmission",     # DM15

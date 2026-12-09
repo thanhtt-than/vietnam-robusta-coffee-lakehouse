@@ -159,7 +159,6 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
         specs = [
             ("gold_foundation_dimensions", "src/iceberg/gold_foundation_dimensions.py", ["--write"]),
             ("gold_market_dimensions", "src/iceberg/gold_market_dimensions.py", ["--write"]),
-            ("gold_content_dimensions", "src/iceberg/gold_content_dimensions.py", ["--write"]),
             ("gold_production_dimensions", "src/iceberg/gold_production_dimensions.py", ["--write"]),
             ("gold_dim_currency_pair", "src/iceberg/gold_dim_currency_pair.py", []),
             ("gold_add_fx_sources", "src/iceberg/gold_add_fx_sources.py", []),

@@ -29,7 +29,6 @@ dimensions = [
     ("dim_destination", "destination_key", 162),
     ("dim_hs_product", "hs_product_key", 1),
     ("dim_article", "article_key", 1218),
-    ("dim_news_topic", "topic_key", 9),
 ]
 
 facts = [
@@ -39,7 +38,6 @@ facts = [
     ("fact_fuel_price", "fuel_fact_key", 1704),
     ("fact_production", "production_fact_key", 19),
     ("fact_export", "export_fact_key", 3888),
-    ("fact_news_topic", "news_topic_fact_key", 1472),
 ]
 
 relationships = {
@@ -76,12 +74,6 @@ relationships = {
         ("geography_key", "dim_geography", "geography_key"),
         ("destination_key", "dim_destination", "destination_key"),
         ("hs_product_key", "dim_hs_product", "hs_product_key"),
-        ("source_key", "dim_source", "source_key"),
-    ],
-    "fact_news_topic": [
-        ("article_key", "dim_article", "article_key"),
-        ("topic_key", "dim_news_topic", "topic_key"),
-        ("date_key", "dim_date", "date_key"),
         ("source_key", "dim_source", "source_key"),
     ],
 }

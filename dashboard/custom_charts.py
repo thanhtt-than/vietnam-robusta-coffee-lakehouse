@@ -20,12 +20,11 @@ MARTS = {
     'Xuất khẩu': 'mart_coffee_export_annual',
     'Thời tiết': 'mart_weather_price_impact',
     'Nhiên liệu': 'mart_fuel_price_impact',
-    'Tin tức': 'mart_market_news_analytics',
 }
 
 DATE_COLS = ('market_date', 'production_year', 'export_year')
 ID_COLS = {
-    'price_fact_key', 'production_fact_key', 'export_fact_key', 'news_topic_fact_key',
+    'price_fact_key', 'production_fact_key', 'export_fact_key',
     'date_key', 'price_series_key', 'fuel_series_key', 'source_key',
     'destination_key', 'hs_product_key', 'year_key', 'topic_key',
     'raw_observation_count', 'source_key', 'fuel_fact_key',
