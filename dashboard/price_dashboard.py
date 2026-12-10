@@ -104,12 +104,82 @@ def show_history(rows, province, horizon):
     st.download_button("Tải CSV lịch sử", history.to_csv(index=False).encode("utf-8-sig"), file_name="lich-su-du-bao-robusta.csv")
 
 
+def show_model_charts(run_path, run_id, province, horizon):
+    st.subheader("Đường dự báo và tương quan")
+    split = st.selectbox("Tập dữ liệu biểu đồ", ["test", "validation"],
+                         format_func={"test": "Test hồi cứu", "validation": "Validation"}.get)
+    try:
+        predictions = pd.read_csv(run_path / "predictions.csv", parse_dates=["target_date", "forecast_origin"])
+        if not predictions.run_id.eq(run_id).all():
+            raise ValueError("Mã lần chạy không khớp")
+        sample = predictions.loc[predictions.province_code.eq(province) & predictions.horizon.eq(horizon)
+                                 & predictions.split.eq(split)]
+        keys = ["series_code", "forecast_origin", "target_date"]
+        if sample.duplicated([*keys, "model"]).any() or sample.groupby(keys).actual.nunique().gt(1).any():
+            raise ValueError("Trùng dự báo hoặc giá thực tế không nhất quán")
+        models = list(MODEL_NAMES)
+        wide = sample.pivot(index=keys, columns="model", values="prediction").reindex(columns=models)
+        actual = sample.groupby(keys).actual.first().rename("actual")
+        wide = wide.join(actual).dropna().reset_index().sort_values("target_date")
+    except (OSError, ValueError, KeyError) as exc:
+        st.warning(f"Chưa thể vẽ biểu đồ đối chiếu từng dòng: {exc}")
+        return
+    if wide.empty:
+        st.info("Chưa có mốc chấm chung cho ba mô hình ở lựa chọn này.")
+        return
+
+    names = {"actual": "Giá thực tế", "naive": "Naive", "ridge": "Ridge", "lightgbm": "LightGBM"}
+    colors = ["#222b35", "#167264", "#3866a2", "#a46119"]
+    dashes = ["solid", "dash", "dot", "dashdot"]
+    st.caption(f"{PROVINCE_NAMES[province]} · +{horizon} kỳ báo giá · {len(wide)} mốc chấm chung. "
+               "Biểu đồ dùng dự báo thực nghiệm đã lưu.")
+    trend = go.Figure()
+    for (key, name), color, dash in zip(names.items(), colors, dashes):
+        trend.add_scatter(x=wide.target_date, y=wide[key], name=name, mode="lines",
+                          line=dict(color=color, dash=dash, width=2.6 if key == "actual" else 1.7),
+                          hovertemplate="%{y:,.0f} đ/kg")
+    trend.update_layout(title="Giá thực tế và ba đường dự báo", xaxis_title="Ngày đích", yaxis_title="đ/kg",
+                        hovermode="x unified", legend=dict(orientation="h", y=1.14), height=350)
+    chart_card(trend, config={"displayModeBar": False})
+
+    long = wide.melt(id_vars=["actual", "target_date"], value_vars=models, var_name="model", value_name="prediction")
+    long["Mô hình"] = long.model.map(names)
+    color_map = {names[key]: color for key, color in zip(models, colors[1:])}
+    lo = wide[[*models, "actual"]].min().min()
+    hi = wide[[*models, "actual"]].max().max()
+
+    left, right = st.columns(2)
+    with left:
+        scatter = px.scatter(long, x="actual", y="prediction", color="Mô hình", color_discrete_map=color_map,
+                             hover_data=["target_date"], title="Giá thực tế và giá dự báo theo từng mốc",
+                             labels={"actual": "Thực tế (đ/kg)", "prediction": "Dự báo (đ/kg)", "target_date": "Ngày đích"})
+        scatter.add_shape(type="line", x0=lo, x1=hi, y0=lo, y1=hi, line=dict(dash="dash", color="#71717a"))
+        scatter.update_yaxes(scaleanchor="x", scaleratio=1)
+        chart_card(scatter)
+        st.caption("Điểm càng gần đường chéo thì dự báo càng sát giá thực tế.")
+    with right:
+        corr = wide[list(names)].rename(columns=names).corr()
+        heatmap = px.imshow(corr, zmin=-1, zmax=1, color_continuous_scale="RdBu", aspect="auto",
+                            text_auto=".2f", title="Tương quan Pearson giữa các đường giá")
+        heatmap.update_layout(coloraxis_colorbar=dict(title="r"))
+        chart_card(heatmap)
+        st.caption("Tương quan cao cho thấy các đường cùng biến động. Dùng MAE để đọc độ lệch về mức giá.")
+
+    long["error"] = long.prediction - long.actual
+    errors = px.box(long, x="Mô hình", y="error", color="Mô hình", color_discrete_map=color_map, points="outliers",
+                    title="Phân bố sai số dự báo", labels={"error": "Dự báo trừ thực tế (đ/kg)"})
+    errors.add_hline(y=0, line_dash="dash", line_color="#71717a")
+    errors.update_layout(showlegend=False, height=310)
+    chart_card(errors)
+    st.caption("Sai số dương là dự báo cao hơn thực tế. Sai số âm là dự báo thấp hơn thực tế.")
+
+
 def show_evaluation(run, province, horizon):
     st.subheader("So sánh mô hình")
     if run is None:
         st.info("Chưa có lần thực nghiệm hoàn chỉnh. Dự báo đã phát hành vẫn đọc từ sổ BBW.")
         return
-    meta, metrics, _ = run
+    meta, metrics, run_path = run
     st.caption("Kết quả trên dữ liệu lịch sử · Test hồi cứu · Mô hình được chọn bằng MAE Validation gộp bốn tỉnh.")
     scope = st.radio("Phạm vi bảng điểm", ["Toàn bộ tỉnh", "Tỉnh đang chọn"], horizontal=True)
     selected = metrics.loc[metrics.province_code.eq("ALL" if scope == "Toàn bộ tỉnh" else province)
@@ -139,6 +209,7 @@ def show_evaluation(run, province, horizon):
                           labels={"MAE Test":"MAE Test (đ/kg)"}, color_discrete_sequence=["#167264","#406fa1","#a46119"])
                    .update_layout(showlegend=False,height=280))
     st.caption("MAE là mức lệch tuyệt đối trung bình giữa giá dự báo và giá thực tế. Thấp hơn là tốt hơn.")
+    show_model_charts(run_path, meta["run_id"], province, horizon)
     for decision in meta["selections"]:
         h = decision["horizon"]
         slice_ = metrics.loc[metrics.province_code.eq("ALL") & metrics.horizon.eq(h)]

@@ -22,14 +22,11 @@ NAMES = {
     "Theo dõi thị trường": None,
     "Tổng quan": "mart_coffee_market_daily",
     "Xu hướng giá": "mart_coffee_price_trends",
-    "Nội địa & London": "mart_futures_domestic_spread",
     "Sản xuất": "mart_coffee_production_annual",
     "Xuất khẩu": "mart_coffee_export_annual",
     "Cung & cầu": "mart_coffee_supply_demand",
     "Thời tiết": "mart_weather_price_impact",
     "Nhiên liệu": "mart_fuel_price_impact",
-    "Truyền dẫn giá & tỷ giá": "mart_robusta_fx_price_transmission",
-    "Phòng biểu đồ": None,
     TITLE: None,
 }
 
@@ -204,16 +201,6 @@ if page == "Theo dõi thị trường":
     render_market_overview(DATA_DIR / "mart_coffee_supply_demand")
     st.stop()
 
-if page == "Phòng biểu đồ":
-    from custom_charts import render_custom_charts
-
-    if not any(DATA_DIR.glob("*/*.parquet")):
-        page_header("Phòng phân tích biểu đồ")
-        st.info("Chưa có bản xuất Parquet để dựng biểu đồ.")
-    else:
-        render_custom_charts(DATA_DIR, read_mart)
-    st.stop()
-
 page_header(page, f"Nguồn: {NAMES[page]} · Bản xuất Parquet")
 try:
     df = read_mart(NAMES[page])
@@ -269,24 +256,6 @@ elif page == "Xu hướng giá":
     view_chart_pair(
         px.line(x, x="market_date", y=["coffee_price_vnd_kg", "ma7_vnd_kg", "ma30_vnd_kg"], title="Giá cà phê · MA7 và MA30 (theo số quan sát)", labels={"value":"VND/kg", "market_date":"Ngày", "variable":"Chỉ số"}),
         px.bar(x, x="market_date", y="price_change_pct", title="Biến động giá (%)", labels={"market_date":"Ngày", "price_change_pct":"%"}),
-    )
-
-elif page == "Nội địa & London":
-    df = time_filter(df)
-    df = filters_source_province(df, key_prefix="futures_")
-    require_data(df)
-    series_key = choices(df, "price_series_key", "Mã chuỗi giá nội địa", "futures_series")
-    x = numeric(df[df.price_series_key.astype(str) == series_key], "domestic_change_pct", "futures_avg_change_pct", "domestic_price_vnd_kg", "futures_avg_last_price", "change_gap_percentage_points")
-    require_data(x)
-    st.info("Giá nội địa (VND/kg) và giá futures sử dụng đơn vị báo giá khác nhau. Chỉ so sánh biến động %, không lấy hiệu giá tuyệt đối.")
-    a,b,c = st.columns(3)
-    last = x.sort_values("market_date").iloc[-1]
-    a.metric("Giá nội địa", f"{n(last.domestic_price_vnd_kg)} đ/kg")
-    b.metric("Biến động nội địa", f"{n(last.domestic_change_pct, 3)}%")
-    c.metric("Biến động futures", f"{n(last.futures_avg_change_pct, 3)}%")
-    view_chart_pair(
-        px.line(x.sort_values("market_date"), x="market_date", y=["domestic_change_pct", "futures_avg_change_pct"], title="So sánh phần trăm biến động", labels={"value":"%", "market_date":"Ngày", "variable":"Thị trường"}),
-        px.line(x.sort_values("market_date"), x="market_date", y="change_gap_percentage_points", title="Chênh lệch biến động (điểm phần trăm)", labels={"market_date":"Ngày", "change_gap_percentage_points":"Điểm %"}),
     )
 
 elif page == "Sản xuất":
@@ -499,121 +468,3 @@ elif page == "Cung & cầu":
         use_container_width=True, hide_index=True,
     )
     st.caption("Stock-to-use là chỉ báo mức đệm tồn kho so với mức sử dụng; không tự nó chứng minh thiếu hụt. Các giá trị 0 cần được đọc cùng phạm vi và trạng thái dữ liệu nguồn.")
-
-
-elif page == "Truyền dẫn giá & tỷ giá":
-    required = [
-        "market_date", "province", "price_series_key", "source_family",
-        "domestic_price_vnd_kg", "futures_price_usd_per_tonne",
-        "fx_currency_pair", "fx_source", "fx_rate_type",
-        "fx_observation_date", "fx_rate_vnd_per_usd", "fx_age_days",
-        "futures_price_vnd_per_kg",
-        "basis_domestic_minus_futures_vnd_kg", "basis_pct_of_futures",
-        "fx_effect_on_futures_vnd_kg", "domestic_return_pct",
-        "futures_vnd_return_pct", "domestic_futures_return_gap_pp",
-        "rolling30_pair_observation_count", "rolling30_corr_domestic_fx",
-        "rolling30_corr_domestic_futures_vnd",
-        "rolling30_beta_domestic_on_fx",
-        "rolling30_beta_domestic_on_futures_vnd", "quality_status",
-    ]
-    require_columns(df, required, "DM15 / mart_robusta_fx_price_transmission")
-    df = time_filter(df)
-    df = optional_filter(df, "source_family", "Nguồn giá nội địa", "dm15_source")
-    df = optional_filter(df, "province", "Tỉnh", "dm15_province")
-    df = optional_filter(df, "price_series_key", "Mã chuỗi giá", "dm15_series")
-    df = numeric(
-        df,
-        "domestic_price_vnd_kg", "futures_price_usd_per_tonne",
-        "fx_rate_vnd_per_usd", "fx_age_days", "futures_price_vnd_per_kg",
-        "basis_domestic_minus_futures_vnd_kg", "basis_pct_of_futures",
-        "fx_effect_on_futures_vnd_kg", "domestic_return_pct",
-        "futures_vnd_return_pct", "domestic_futures_return_gap_pp",
-        "rolling30_pair_observation_count", "rolling30_corr_domestic_fx",
-        "rolling30_corr_domestic_futures_vnd",
-        "rolling30_beta_domestic_on_fx",
-        "rolling30_beta_domestic_on_futures_vnd",
-    )
-    require_data(df)
-    x = df.sort_values(
-        ["market_date", "province", "price_series_key", "source_family"]
-    ).copy()
-    x["series_group"] = (
-        x[["province", "price_series_key", "source_family"]]
-        .astype("string")
-        .fillna("UNKNOWN")
-        .agg(" | ".join, axis=1)
-    )
-    last = x.iloc[-1]
-
-    st.subheader("Truyền dẫn tỷ giá và chênh lệch giá nội địa – London")
-    st.caption("Giá futures được quy đổi theo USD/tấn × VND/USD ÷ 1.000 = VND/kg. FX sử dụng tỷ giá USD/VND DAILY CLOSE gần nhất không vượt quá ngày thị trường; cần kiểm tra tuổi tỷ giá.")
-    a, b, c, d = st.columns(4)
-    a.metric("Giá nội địa", f"{n(last.domestic_price_vnd_kg)} đ/kg")
-    b.metric("Futures quy đổi", f"{n(last.futures_price_vnd_per_kg, 1)} đ/kg")
-    c.metric("USD/VND", n(last.fx_rate_vnd_per_usd, 2))
-    d.metric("Basis nội địa – futures", f"{n(last.basis_domestic_minus_futures_vnd_kg, 1)} đ/kg")
-
-    fx_age = x.fx_age_days.dropna()
-    age_text = f"{n(last.fx_age_days)} ngày" if pd.notna(last.fx_age_days) else "—"
-    st.info(
-        f"Tỷ giá tham chiếu: {last.fx_currency_pair} · {last.fx_source} · "
-        f"{last.fx_rate_type} · ngày tỷ giá {last.fx_observation_date:%d/%m/%Y} "
-        f"(độ trễ tại bản ghi cuối: {age_text})."
-        if pd.notna(last.fx_observation_date) else
-        f"Không có ngày tỷ giá hợp lệ ở bản ghi cuối (độ trễ: {age_text})."
-    )
-
-    view_chart(px.line(
-        x, x="market_date",
-        y=["domestic_price_vnd_kg", "futures_price_vnd_per_kg"],
-        color_discrete_sequence=px.colors.qualitative.Plotly,
-        line_group="series_group",
-        title="Giá nội địa và giá futures sau quy đổi (cùng đơn vị VND/kg)",
-        labels={"market_date": "Ngày", "value": "VND/kg", "variable": "Chuỗi giá"},
-    ))
-    left, right = st.columns(2)
-    with left:
-        view_chart(px.line(
-            x, x="market_date", y="fx_rate_vnd_per_usd",
-            line_group="series_group",
-            title="Diễn biến tỷ giá USD/VND",
-            labels={"market_date": "Ngày", "fx_rate_vnd_per_usd": "VND/USD"},
-        ))
-    with right:
-        view_chart(px.line(
-            x, x="market_date", y=["basis_domestic_minus_futures_vnd_kg", "basis_pct_of_futures"],
-            line_group="series_group",
-            title="Basis: chênh lệch tuyệt đối và tỷ lệ",
-            labels={"market_date": "Ngày", "value": "Giá trị", "variable": "Chỉ số"},
-        ))
-
-    st.subheader("Phân tích quan hệ trượt 30 quan sát")
-    corr_cols = ["rolling30_corr_domestic_fx", "rolling30_corr_domestic_futures_vnd"]
-    beta_cols = ["rolling30_beta_domestic_on_fx", "rolling30_beta_domestic_on_futures_vnd"]
-    left, right = st.columns(2)
-    with left:
-        view_chart(px.line(
-            x, x="market_date", y=corr_cols,
-            line_group="series_group",
-            title="Tương quan trượt: giá nội địa với FX và futures",
-            labels={"market_date": "Ngày", "value": "Hệ số tương quan", "variable": "Cặp biến"},
-        ))
-    with right:
-        view_chart(px.line(
-            x, x="market_date", y=beta_cols,
-            line_group="series_group",
-            title="Beta trượt: độ nhạy của giá nội địa",
-            labels={"market_date": "Ngày", "value": "Beta", "variable": "Biến giải thích"},
-        ))
-    st.caption("Tương quan và Beta là thống kê quan sát trong cửa sổ trượt, không chứng minh quan hệ nhân quả. Số quan sát trong cửa sổ được lưu tại rolling30_pair_observation_count.")
-    dm15_cols = [
-        "market_date", "province", "domestic_price_vnd_kg",
-        "futures_price_usd_per_tonne", "fx_rate_vnd_per_usd", "fx_age_days",
-        "futures_price_vnd_per_kg", "basis_domestic_minus_futures_vnd_kg",
-        "basis_pct_of_futures", "fx_effect_on_futures_vnd_kg",
-        "rolling30_corr_domestic_fx", "rolling30_corr_domestic_futures_vnd",
-        "rolling30_beta_domestic_on_fx", "rolling30_beta_domestic_on_futures_vnd",
-        "quality_status",
-    ]
-    st.subheader("Bản ghi DM15")
-    st.dataframe(x[dm15_cols].tail(500), use_container_width=True, hide_index=True)
