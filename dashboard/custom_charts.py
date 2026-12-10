@@ -26,13 +26,13 @@ DATE_COLS = ('market_date', 'production_year', 'export_year')
 ID_COLS = {
     'price_fact_key', 'production_fact_key', 'export_fact_key',
     'date_key', 'price_series_key', 'fuel_series_key', 'source_key',
-    'destination_key', 'hs_product_key', 'year_key', 'topic_key',
+    'destination_key', 'hs_product_key', 'year_key',
     'raw_observation_count', 'source_key', 'fuel_fact_key',
 }
 DIMENSIONS = (
     'province', 'source_family', 'coffee_source_family', 'series_code',
     'fuel_source_family', 'fuel_series_code', 'fuel_region', 'fuel_unit',
-    'topic_name', 'partner_name', 'is_world_aggregate', 'geography_name',
+    'partner_name', 'is_world_aggregate', 'geography_name',
     'reporter_code', 'product_code', 'quality_status',
 )
 
@@ -151,7 +151,7 @@ def _one_mart(read_mart):
     dimensions = [c for c in DATE_COLS + DIMENSIONS if c in df.columns]
     x = st.selectbox('Trục X / nhóm dữ liệu', dimensions, key='studio_x')
     recommended = [c for c in ('coffee_price_vnd_kg', 'ma7_vnd_kg', 'ma30_vnd_kg',
-                                'article_count', 'export_value_usd_thousand') if c in metrics]
+                                'export_value_usd_thousand') if c in metrics]
     chosen = st.multiselect('Chỉ số Y (chọn nhiều)', metrics,
                              default=(recommended[:3] or metrics[:1]), key='studio_metrics')
     c1, c2, c3 = st.columns(3)
@@ -191,7 +191,7 @@ def _series_per_mart(read_mart, caption, mart, key):
         return None
     with st.expander('Bộ lọc ' + caption, expanded=True):
         for col in ('province', 'source_family', 'coffee_source_family', 'fuel_source_family',
-                    'fuel_series_key', 'price_series_key', 'topic_name'):
+                    'fuel_series_key', 'price_series_key'):
             if col in df.columns:
                 values = sorted(df[col].dropna().unique().tolist(), key=str)
                 if not values:
@@ -265,7 +265,7 @@ def _cross_mart(read_mart):
 
 def render_custom_charts(data_dir, read_mart):
     page_header('📊 Phòng phân tích biểu đồ')
-    st.caption('Tùy chọn biểu đồ và kết hợp chỉ số từ 8 Data Mart • Nguồn: bản xuất Parquet')
+    st.caption(f'Tùy chọn biểu đồ và kết hợp chỉ số từ {len(MARTS)} Data Mart • Nguồn: bản xuất Parquet')
     tab1, tab2 = st.tabs(['Thiết kế biểu đồ', 'Kết hợp chỉ số từ hai Data Mart'])
     with tab1:
         _one_mart(read_mart)

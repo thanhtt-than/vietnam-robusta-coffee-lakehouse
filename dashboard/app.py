@@ -28,7 +28,6 @@ NAMES = {
     "Cung & cầu": "mart_coffee_supply_demand",
     "Thời tiết": "mart_weather_price_impact",
     "Nhiên liệu": "mart_fuel_price_impact",
-    "Tin tức": "mart_market_news_analytics",
     "Truyền dẫn giá & tỷ giá": "mart_robusta_fx_price_transmission",
     "Phòng biểu đồ": None,
     TITLE: None,
@@ -233,7 +232,7 @@ if page == "Tổng quan":
     require_data(df)
     # This mart has one market price per date and province; avoid summing prices.
     province = choices(df, "province", "Tỉnh", "overview_province", prefer="DAK_LAK")
-    x = numeric(df[df.province.astype(str) == province], "coffee_price_vnd_kg", "coffee_change_pct", "coffee_ma7_vnd_kg", "diesel_price_vnd_l", "temperature_mean_c", "rain_mm", "news_article_count")
+    x = numeric(df[df.province.astype(str) == province], "coffee_price_vnd_kg", "coffee_change_pct", "coffee_ma7_vnd_kg", "diesel_price_vnd_l", "temperature_mean_c", "rain_mm")
     require_data(x)
     x = x.sort_values("market_date")
     latest = x.iloc[-1]
@@ -379,24 +378,6 @@ elif page == "Nhiên liệu":
         view_chart(px.bar(updates, x="market_date", y=["fuel_change_pct", "coffee_change_pct"], barmode="group", title="Ngày cập nhật nhiên liệu: so sánh biến động (%)", labels={"market_date":"Ngày", "value":"%", "variable":"Chỉ số"}))
     else: st.info("Không có ngày thay đổi giá nhiên liệu trùng ngày quan sát cà phê trong phạm vi lọc.")
     st.caption("Các chuỗi nhiên liệu thuộc nguồn/khu vực khác nhau không được gộp. Dữ liệu này phản ánh đồng biến động, không phải tác động nhân quả.")
-
-elif page == "Tin tức":
-    df = time_filter(df)
-    require_data(df)
-    df = numeric(df, "article_count", "primary_article_count", "daily_unique_article_count", "article_ma7", "topic_share_pct")
-    topic = choices(df, "topic_name", "Chủ đề", "news_topic")
-    daily = df[["market_date", "daily_unique_article_count"]].drop_duplicates(subset=["market_date"])
-    x = df[df.topic_name == topic].sort_values("market_date")
-    a,b,c,d = st.columns(4)
-    a.metric("Tổng bài duy nhất (mọi chủ đề)", f"{int(daily.daily_unique_article_count.sum()):,}")
-    b.metric("Bài thuộc chủ đề", f"{int(x.article_count.sum()):,}")
-    c.metric("Bài chủ đề chính", f"{int(x.primary_article_count.sum()):,}")
-    d.metric("Ngày có tin", f"{int((daily.daily_unique_article_count > 0).sum()):,}")
-    view_chart(px.line(x, x="market_date", y=["article_count", "article_ma7"], title=f"Lượng tin: {topic}", labels={"value":"Số bài", "market_date":"Ngày", "variable":"Chỉ số"}))
-    totals = df.groupby("topic_name", as_index=False)["article_count"].sum().sort_values("article_count", ascending=False)
-    view_chart(px.bar(totals, x="article_count", y="topic_name", orientation="h", title="Số lượt bài theo chủ đề", labels={"article_count":"Lượt bài", "topic_name":"Chủ đề"}))
-    st.caption("Một bài có thể thuộc nhiều chủ đề, nên tổng các cột chủ đề có thể lớn hơn số bài duy nhất. Ngày không có bài: topic_share_pct là NULL.")
-
 
 elif page == "Cung & cầu":
     required = [

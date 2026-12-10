@@ -62,7 +62,6 @@ GRAIN_KEYS = {
     "mart_coffee_export_annual": ["export_year", "partner_name", "product_code", "is_world_aggregate"],
     "mart_weather_price_impact": ["market_date", "province", "price_series_key"],
     "mart_fuel_price_impact": ["market_date", "province", "price_series_key", "fuel_series_key"],
-    "mart_market_news_analytics": ["market_date", "topic_key"],
 }
 
 DATE_COLUMNS = ["market_date", "trade_date", "effective_date", "export_year", "year"]

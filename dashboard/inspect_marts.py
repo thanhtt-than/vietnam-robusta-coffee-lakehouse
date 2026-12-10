@@ -8,7 +8,6 @@ MARTS = [
     "mart_coffee_export_annual",
     "mart_weather_price_impact",
     "mart_fuel_price_impact",
-    "mart_market_news_analytics",
 ]
 
 spark = SparkSession.builder.appName(
@@ -28,6 +27,6 @@ try:
                 flush=True
             )
 
-    print("\nALL_8_DASHBOARD_SCHEMAS_PASSED", flush=True)
+    print(f"\nALL_{len(MARTS)}_DASHBOARD_SCHEMAS_PASSED", flush=True)
 finally:
     spark.stop()

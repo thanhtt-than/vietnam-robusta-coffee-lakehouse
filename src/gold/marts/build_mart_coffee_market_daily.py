@@ -241,46 +241,6 @@ def join_futures(mart, futures):
     )
 
 
-def prepare_news(spark):
-    news = spark.table("lakehouse.silver.vicofa_articles")
-
-    return (
-        news.groupBy("published_date")
-        .agg(
-            F.count("*").alias("news_article_count"),
-            F.sum(
-                F.when(
-                    F.col("primary_category") == "PRICE_MARKET", 1
-                ).otherwise(0)
-            ).alias("news_price_market_count"),
-            F.sum(
-                F.when(
-                    F.col("primary_category") == "EXPORT_TRADE", 1
-                ).otherwise(0)
-            ).alias("news_export_trade_count"),
-        )
-        .withColumnRenamed("published_date", "market_date")
-    )
-
-
-def join_news(mart, news):
-    return (
-        mart.join(news, ["market_date"], "left")
-        .fillna(
-            0,
-            subset=[
-                "news_article_count",
-                "news_price_market_count",
-                "news_export_trade_count",
-            ],
-        )
-        .withColumn(
-            "news_has_articles",
-            F.col("news_article_count") > 0,
-        )
-    )
-
-
 def add_coffee_kpis(mart):
     window = Window.partitionBy("province").orderBy("market_date")
     ma7_window = window.rowsBetween(-6, 0)
@@ -324,8 +284,12 @@ def add_coffee_kpis(mart):
 def main():
     import sys
 
-    spark = create_spark()
     write_mode = "--write" in sys.argv[1:]
+    replace_existing = "--replace-existing" in sys.argv[1:]
+    if replace_existing and not write_mode:
+        raise SystemExit("--replace-existing requires --write")
+
+    spark = create_spark()
 
     try:
         # 1. Build mart from Silver sources
@@ -337,7 +301,6 @@ def main():
 
         mart = join_diesel(mart, prepare_diesel(spark))
         mart = join_futures(mart, prepare_futures(spark))
-        mart = join_news(mart, prepare_news(spark))
         mart = add_coffee_kpis(mart)
 
         # 2. Calculate expected grain dynamically
@@ -395,17 +358,18 @@ def main():
             print("COFFEE_MARKET_DAILY_DRY_RUN_PASSED", flush=True)
             return
 
-        # 5. Never overwrite an existing table
-        if spark.catalog.tableExists(TARGET):
-            raise RuntimeError(
-                f"Target already exists; refusing to overwrite: {TARGET}"
-            )
+        # 5. Create by default; replacement requires explicit opt-in.
+        writer = mart.writeTo(TARGET).using("iceberg")
+        if replace_existing:
+            writer.createOrReplace()
+        else:
+            writer.create()
 
-        # 6. Write Iceberg table
-        mart.writeTo(TARGET).using("iceberg").create()
-
-        # 7. Verify written rows
-        actual = spark.table(TARGET).count()
+        # 6. Verify the written rows and schema.
+        stored = spark.table(TARGET)
+        if stored.columns != mart.columns:
+            raise RuntimeError(f"Iceberg column mismatch: {TARGET}")
+        actual = stored.count()
 
         if actual != expected_rows:
             raise RuntimeError(

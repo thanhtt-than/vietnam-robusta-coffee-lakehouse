@@ -74,7 +74,7 @@ fi
 with DAG(
     dag_id="tlcn_full_lakehouse_pipeline",
     description=(
-        "Weekday incremental ingestion -> Bronze -> Silver -> Gold; "
+        "Daily incremental ingestion -> Bronze -> Silver -> Gold; "
         "create missing Data Marts only"
     ),
     start_date=datetime(2026, 11, 20, tzinfo=TZ),
@@ -162,6 +162,7 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             ("gold_production_dimensions", "src/iceberg/gold_production_dimensions.py", ["--write"]),
             ("gold_dim_currency_pair", "src/iceberg/gold_dim_currency_pair.py", []),
             ("gold_add_fx_sources", "src/iceberg/gold_add_fx_sources.py", []),
+            ("gold_content_dimensions", "src/iceberg/gold_content_dimensions.py", ["--write"]),
             ("gold_add_trade_dimensions", "src/iceberg/gold_add_trade_dimensions.py", ["--write"]),
         ]
         chain(*[task(tid, spark(path, args)) for tid, path, args in specs])

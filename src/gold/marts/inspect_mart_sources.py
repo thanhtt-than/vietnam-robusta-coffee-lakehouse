@@ -16,14 +16,12 @@ TABLES = {
     "WEATHER": "lakehouse.silver.weather_daily",
     "FUEL": "lakehouse.silver.fuel_price_observations",
     "FUTURES": "lakehouse.silver.london_futures_daily",
-    "NEWS": "lakehouse.silver.vicofa_articles",
 }
 
 DATE_COLUMNS = [
     "quote_date",
     "observation_date",
     "trade_date",
-    "published_date",
 ]
 
 GROUP_COLUMNS = {
@@ -46,10 +44,6 @@ GROUP_COLUMNS = {
         "quality_status",
     ],
     "FUTURES": [
-        "quality_status",
-    ],
-    "NEWS": [
-        "primary_category",
         "quality_status",
     ],
 }

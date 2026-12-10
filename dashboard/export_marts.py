@@ -68,7 +68,7 @@ def main():
             print(f"EXPORT_START: {name}", flush=True)
             export_mart(spark, spark.table(table), destination, name)
 
-        print("ALL_11_DASHBOARD_EXPORTS_PASSED", flush=True)
+        print(f"ALL_{len(MARTS)}_DASHBOARD_EXPORTS_PASSED", flush=True)
 
     finally:
         spark.stop()
