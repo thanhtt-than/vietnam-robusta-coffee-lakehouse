@@ -1,4 +1,8 @@
-"""Factor-driven forecasts: next quote from the London close, 1-4 week price range."""
+"""Price range and downside risk over 1-4 weeks (src/ml/factor_forecast.py).
+
+The next-quote point forecast lives on the price_dashboard page only, so the two
+pages never show two different numbers for the same quote.
+"""
 
 import json
 import os
@@ -7,13 +11,12 @@ from contextlib import closing
 from pathlib import Path
 
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard_layout import chart_card, page_header
+from dashboard_layout import chart_card, page_header, vn_number
 
-TITLE = "Dự báo theo thị trường thế giới"
+TITLE = "Khoảng giá và rủi ro"
 PROVINCES = {"DAK_LAK": "Đắk Lắk", "DAK_NONG": "Đắk Nông", "GIA_LAI": "Gia Lai", "LAM_DONG": "Lâm Đồng"}
 MODELS = {"naive": "Giữ nguyên giá (Naive)", "london_passthrough": "Theo giá London",
           "historical_quantiles": "Phân vị lịch sử", "vol_scaled_quantiles": "Phân vị theo độ biến động",
@@ -22,7 +25,7 @@ HORIZON_NAMES = {1: "Phiên kế tiếp", 5: "≈ 1 tuần (5 phiên)", 20: "≈
 
 
 def fmt(value, unit=" đ/kg"):
-    return "—" if pd.isna(value) else f"{value:,.0f}".replace(",", ".") + unit
+    return "—" if pd.isna(value) else vn_number(value) + unit
 
 
 ML_ROOT = Path(os.environ.get("ROBUSTA_ML_OUTPUT", Path(__file__).resolve().parents[1] / "output" / "ml"))
@@ -52,11 +55,11 @@ def show_cards(row, history):
     left, middle, right = st.columns(3)
     left.metric("Giá gần nhất", fmt(row.last_price_vnd_kg))
     left.caption(f"Ngày giá {row.last_quote_date:%d/%m/%Y}")
-    middle.metric("Giá London quy đổi", fmt(last.london_vnd_kg), f"{london_change:+.2f}% phiên gần nhất")
+    middle.metric("Giá London quy đổi", fmt(last.london_vnd_kg),
+                  f"{'+' if london_change >= 0 else ''}{vn_number(london_change, 2)}% phiên gần nhất")
     middle.caption("Robusta London × tỷ giá USD/VND, đơn vị đ/kg")
-    right.metric("Dự báo phiên kế tiếp", fmt(row.next_vnd_kg),
-                 f"{row.next_vnd_kg - row.last_price_vnd_kg:+,.0f} đ/kg".replace(",", "."))
-    right.caption(f"Khoảng 80%: {fmt(row.next_lo80_vnd_kg, '')} – {fmt(row.next_hi80_vnd_kg)}")
+    right.metric("Khoảng 80% sau ≈ 1 tuần", f"{fmt(row.h5_q10_vnd_kg, '')} – {fmt(row.h5_q90_vnd_kg, '')}")
+    right.caption("đ/kg · 8 trên 10 lần giá rơi vào khoảng này")
 
 
 def show_fan(row, history, province):
@@ -71,15 +74,11 @@ def show_fan(row, history, province):
                     line=dict(color="#3866a2", width=1.4, dash="dot"))
     for low, high, label, color in (("05", "95", "Khoảng 90%", "rgba(22,114,100,.12)"),
                                     ("10", "90", "Khoảng 80%", "rgba(22,114,100,.25)")):
-        fig.add_scatter(x=x + x[::-1], y=band(high) + band(low)[::-1], fill="toself", fillcolor=color,
+        fig.add_scatter(x=x + x[::-1], y=band(high) + band(low)[::-1], fill="toself", fillcolor=color, mode="lines",
                         line=dict(width=0), name=label, hoverinfo="skip")
     fig.add_scatter(x=x, y=band("50"), name="Trung vị", mode="lines+markers", line=dict(color="#167264", dash="dash"))
-    fig.add_scatter(x=[steps[1]], y=[row.next_vnd_kg], name="Phiên kế tiếp", mode="markers",
-                    marker=dict(symbol="diamond", size=11, color="#a46119"),
-                    error_y=dict(type="data", symmetric=False, array=[row.next_hi80_vnd_kg - row.next_vnd_kg],
-                                 arrayminus=[row.next_vnd_kg - row.next_lo80_vnd_kg]))
-    fig.update_layout(title=f"{province}: giá gần đây và khoảng dự báo", height=420, hovermode="x unified",
-                      yaxis_title="đ/kg", legend=dict(orientation="h", y=1.15, x=0))
+    fig.update_layout(title=f"{province}: giá gần đây và khoảng giá 1–4 tuần tới", height=420,
+                      hovermode="x unified", yaxis_title="đ/kg")
     chart_card(fig, config={"displayModeBar": False})
     st.caption("Vùng tô là khoảng giá có thể xảy ra sau ≈ 1 tuần và ≈ 4 tuần. Đường chấm là giá London quy đổi: "
                "giá nội địa thường đi theo hướng của London ở phiên sau.")
@@ -112,6 +111,7 @@ def show_ledger():
                    target_date, actual_vnd_kg, abs_error_vnd_kg, naive_abs_error_vnd_kg, inside_80,
                    void_reason, issued_at_utc
             FROM factor_forecasts ORDER BY issued_at_utc DESC, province, horizon""", db)
+    ledger = ledger[ledger.horizon != 1]  # next-quote forecasts are scored on the main forecast page
     if ledger.empty:
         st.info("Sổ chưa có dự báo nào: đầu vào chưa đủ mới để phát hành.")
         return
@@ -137,7 +137,7 @@ def show_reliability(metrics):
     st.subheader("Độ tin cậy trên dữ liệu lịch sử")
     st.caption("Mỗi năm 2022–2026, mô hình chỉ học dữ liệu có trước ngày 1/1 của năm đó rồi dự báo cả năm.")
     rows = []
-    for (h, model), group in metrics.groupby(["horizon", "model"]):
+    for (h, model), group in metrics[metrics.horizon != 1].groupby(["horizon", "model"]):
         rows.append({"Kỳ hạn": HORIZON_NAMES[h], "Mô hình": MODELS.get(model, model),
                      "MAE (đ/kg)": weighted(group, "mae_vnd_kg"),
                      "Đúng hướng": weighted(group, "direction_hit"),
@@ -149,16 +149,12 @@ def show_reliability(metrics):
     for column in ("Đúng hướng", "Khoảng 80% chứa giá thực tế"):
         table[column] = table[column].map(lambda v: "—" if pd.isna(v) else f"{v:.0%}")
     st.dataframe(table, hide_index=True)
-    yearly = metrics[metrics.horizon == 1].assign(model=lambda d: d.model.map(MODELS))
-    chart_card(px.bar(yearly, x="year", y="mae_vnd_kg", color="model", barmode="group",
-                      title="Sai số dự báo phiên kế tiếp theo năm",
-                      labels={"year": "Năm", "mae_vnd_kg": "MAE (đ/kg)", "model": ""},
-                      color_discrete_sequence=["#167264", "#a46119"]).update_layout(height=300))
-    st.caption("MAE là sai lệch trung bình giữa giá dự báo và giá thực tế. Thấp hơn là tốt hơn.")
+    st.caption("Khoảng 80% tốt khi tỷ lệ chứa giá thực tế gần 80%. Khoảng càng hẹp càng hữu ích.")
 
 
 def render_factor_forecast():
-    page_header(TITLE, "Giá nội địa theo tỉnh · dự báo dựa trên giá Robusta London và tỷ giá")
+    page_header(TITLE, "Giá có thể dao động trong khoảng nào sau 1 và 4 tuần, và khả năng giảm mạnh. "
+                       "Con số dự báo phiên kế tiếp nằm ở trang Dự báo giá cà phê Robusta.")
     loaded = load_run()
     if loaded is None:
         st.info("Chưa có kết quả. Chạy: python -m src.ml.factor_forecast --output output/ml/factor_forecast")
@@ -179,9 +175,6 @@ def render_factor_forecast():
     show_reliability(metrics)
     with st.expander("Phương pháp và dữ liệu"):
         st.markdown(
-            "- **Phiên kế tiếp:** hồi quy tuyến tính trên thay đổi giá London quy đổi (phiên gần nhất và phiên trước), "
-            "thay đổi giá nội địa gần nhất và độ lệch giữa giá nội địa với London. Khoảng 80% lấy từ sai số "
-            "của 365 ngày gần nhất trước mốc dự báo, co giãn theo độ biến động hiện tại.\n"
             "- **≈ 1 và 4 tuần:** chọn giữa phân vị lịch sử, phân vị theo độ biến động và LightGBM phân vị "
             f"bằng pinball loss trên các năm {', '.join(map(str, meta['selection_years']))}.\n"
             "- **Giả định thời điểm:** giá London đóng cửa phiên T (≈ 00:30 giờ Việt Nam) có trước báo giá "

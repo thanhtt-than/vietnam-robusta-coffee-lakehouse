@@ -102,7 +102,7 @@ docker exec {CONTAINER} test -f /workspace/src/iceberg/silver_exchange_rate.py
 docker exec {CONTAINER} test -f /workspace/src/iceberg/silver_london_futures.py
 docker exec {CONTAINER} test -f /workspace/data/open-meteo-12.48N107.97E419m_DakNong.csv
 docker exec {CONTAINER} test -f /workspace/data/open-meteo-12.83N108.13E481m_DaKLak.csv
-docker exec -w /workspace -e PYTHONPATH=/workspace {CONTAINER} python3 -c 'import requests, bs4, minio, dotenv, openpyxl, pandas, numpy, pyarrow, lightgbm, sklearn; from src.bronze.minio_client import get_minio_client, get_bucket_name; assert get_minio_client().bucket_exists(get_bucket_name()), "MinIO bucket unavailable"'
+docker exec -w /workspace -e PYTHONPATH=/workspace {CONTAINER} python3 -c 'import requests, bs4, minio, dotenv, openpyxl, pandas, numpy, pyarrow, lightgbm, sklearn, xgboost, statsmodels, torch; from src.bronze.minio_client import get_minio_client, get_bucket_name; assert get_minio_client().bucket_exists(get_bucket_name()), "MinIO bucket unavailable"'
 echo TLCN_INGESTION_PREFLIGHT_PASSED
 echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
         2,
@@ -229,6 +229,10 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             task("mart_robusta_forecast_input_daily",
                  spark("src/gold/marts/build_mart_robusta_forecast_input_daily.py", ["--write"])),
             task("export_forecast_input", spark("dashboard/export_marts.py", ["mart_robusta_forecast_input_daily"])),
+            # Walk-forward model comparison; the "Dự báo giá cà phê Robusta" page reads its output.
+            task("run_compare_models", python_job("src/ml/compare_models.py", [
+                "--input", "/workspace/dashboard/data/mart_robusta_forecast_input_daily",
+                "--output", "/workspace/output/ml/model_comparison"]), 30),
             task("run_factor_forecast", python_job("src/ml/factor_forecast.py", [
                 "--input", "/workspace/dashboard/data/mart_robusta_forecast_input_daily",
                 "--output", "/workspace/output/ml/factor_forecast"])),

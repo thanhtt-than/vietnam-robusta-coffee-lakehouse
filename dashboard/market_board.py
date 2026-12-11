@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard_layout import page_header
+from dashboard_layout import page_header, style_figure
 
 from data_marts import SUPPLY_DEMAND
 FIELDS = {
@@ -19,6 +19,7 @@ COLORS = ["#157d6c", "#406fa1", "#a46119", "#7953a3", "#9c4d5e", "#3d777b"]
 
 
 def display_chart(figure, key, *, legend=False):
+    style_figure(figure)
     figure.update_layout(
         height=245, margin=dict(l=8, r=12, t=28 if legend else 8, b=6),
         showlegend=legend, legend=dict(orientation="h", x=0, y=1.16, title=None),

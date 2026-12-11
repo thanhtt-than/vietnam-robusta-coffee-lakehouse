@@ -54,8 +54,9 @@ FX_RATE_TYPE = "CLOSE"
 FX_SOURCE = "usd_vnd_csv"
 MAX_FX_AGE_DAYS = 4
 
-EXPECTED_FUTURES_SOURCE_KEY = 1013198516018842028
-EXPECTED_FUTURES_SOURCE_CODE = "historical_csv"
+# Both quote the ICE London Robusta front month in USD/tonne; checked 12/2026: the daily scrape
+# continues the CSV with no level jump (23/11 2,854 -> 25/11 2,813). List order = preference on a shared date.
+USD_TONNE_FUTURES_SOURCES = ("historical_csv", "giacaphe_london_robusta")
 FUTURES_UNIT = "USD/TONNE"
 FUTURES_TO_VND_KG_DIVISOR = 1000.0
 
@@ -78,22 +79,24 @@ def safe_pct(numerator, denominator):
 
 
 def historical_futures(spark):
-    """Select the original DM15 reference source before any daily aggregation."""
+    """London Futures rows from the USD/tonne sources only, one source per trade date."""
     futures = spark.table(FUTURES_FACT_TABLE)
-    require_columns(futures, ["source_key"], FUTURES_FACT_TABLE)
+    require_columns(futures, ["source_key", "trade_date_key"], FUTURES_FACT_TABLE)
     dim = spark.table(SOURCE_DIM_TABLE)
     require_columns(dim, ["source_key", "source_code"], SOURCE_DIM_TABLE)
-    source_codes = dim.filter(F.col("source_key") == EXPECTED_FUTURES_SOURCE_KEY).select("source_code").collect()
-    if [row.source_code for row in source_codes] != [EXPECTED_FUTURES_SOURCE_CODE]:
-        raise RuntimeError("Expected exactly one historical_csv mapping for the DM15 reference source key.")
-    profile = futures.groupBy("source_key").count().collect()
-    counts = {row.source_key: row["count"] for row in profile}
-    selected_rows = counts.get(EXPECTED_FUTURES_SOURCE_KEY, 0)
-    if not selected_rows:
-        raise RuntimeError("No Futures rows found for the historical_csv DM15 reference source.")
-    print(f"FUTURES_REFERENCE_SOURCE: {EXPECTED_FUTURES_SOURCE_CODE} | ROWS: {selected_rows}", flush=True)
-    print(f"FUTURES_OTHER_SOURCE_ROWS_EXCLUDED: {sum(counts.values()) - selected_rows}", flush=True)
-    return futures.filter(F.col("source_key") == EXPECTED_FUTURES_SOURCE_KEY)
+    known = dim.filter(F.col("source_code").isin(*USD_TONNE_FUTURES_SOURCES)).select("source_key", "source_code")
+    if known.count() != known.select("source_code").distinct().count():
+        raise RuntimeError("A USD/tonne Futures source_code maps to more than one source_key.")
+    rank = F.expr("array_position(array(" + ", ".join(f"'{c}'" for c in USD_TONNE_FUTURES_SOURCES) + "), source_code)")
+    picked = (futures.join(F.broadcast(known), "source_key")
+              .withColumn("_pref", F.row_number().over(Window.partitionBy("trade_date_key").orderBy(rank)))
+              .filter("_pref = 1").drop("_pref", "source_code"))
+    if picked.limit(1).count() == 0:
+        raise RuntimeError("No Futures rows found for the USD/tonne sources " + ", ".join(USD_TONNE_FUTURES_SOURCES))
+    excluded = futures.count() - futures.join(known, "source_key", "left_semi").count()
+    print("FUTURES_USD_TONNE_SOURCES:", USD_TONNE_FUTURES_SOURCES, "| ROWS:", picked.count(), flush=True)
+    print("FUTURES_OTHER_SOURCE_ROWS_EXCLUDED:", excluded, flush=True)
+    return picked
 
 
 def build_fx_price_transmission(spark, spread=None, *, futures=None):
@@ -114,7 +117,7 @@ def build_fx_price_transmission(spark, spread=None, *, futures=None):
     # ------------------------------------------------------------------
     # 1. Validate the Futures source lineage behind the unit assumption.
     # ------------------------------------------------------------------
-    futures_fact = spark.table(FUTURES_FACT_TABLE) if futures is None else futures
+    futures_fact = historical_futures(spark) if futures is None else futures
     require_columns(
         futures_fact,
         ["source_key", "last_price", "quality_status"],
@@ -138,27 +141,11 @@ def build_fx_price_transmission(spark, spread=None, *, futures=None):
     ]
     print("FUTURES_SOURCE_PROFILE:", source_profile_text)
 
-    if len(source_profile_text) != 1:
+    unverified = [code for _, code, _ in source_profile_text if code not in USD_TONNE_FUTURES_SOURCES]
+    if unverified:
         raise RuntimeError(
-            "Expected exactly one Futures source for the USD/tonne assumption. "
-            "Found multiple source keys; verify units per source before building DM15."
-        )
-
-    actual_source_key, actual_source_code, _ = source_profile_text[0]
-    if (
-        actual_source_key != EXPECTED_FUTURES_SOURCE_KEY
-        or actual_source_code != EXPECTED_FUTURES_SOURCE_CODE
-    ):
-        raise RuntimeError(
-            "Futures source lineage changed. Expected source_key "
-            + str(EXPECTED_FUTURES_SOURCE_KEY)
-            + " / "
-            + EXPECTED_FUTURES_SOURCE_CODE
-            + ", found "
-            + str(actual_source_key)
-            + " / "
-            + str(actual_source_code)
-            + ". Reconfirm the quoted unit before conversion."
+            "Futures source not verified as USD/tonne: " + ", ".join(map(str, unverified))
+            + ". Reconfirm the quoted unit before adding it to USD_TONNE_FUTURES_SOURCES."
         )
 
     # ------------------------------------------------------------------

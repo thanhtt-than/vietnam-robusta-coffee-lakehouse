@@ -10,7 +10,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard_layout import page_header
+from dashboard_layout import page_header, style_figure
 from data_marts import PRICE_WEATHER
 
 from forward_forecasts import PROVINCE_NAMES
@@ -89,7 +89,7 @@ def show_prices(read_mart):
                          labels={"market_date": "Ngày ghi nhận", "coffee_price_vnd_kg": "Giá (đ/kg)"})
         figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8))
         figure.update_traces(hovertemplate="%{x|%d/%m/%Y} · %{y:,.0f} đ/kg<extra></extra>")
-        st.plotly_chart(figure, config={"displayModeBar": False})
+        st.plotly_chart(style_figure(figure), config={"displayModeBar": False}, width="stretch")
     st.info("Chưa có số lượng mua, số lượng bán hoặc số giao dịch nội địa. Biểu đồ cho biết biến động báo giá.")
 
 
@@ -123,7 +123,7 @@ def show_trade(root):
                          color_discrete_sequence=["#167264"], labels={"month": "Tháng", definitions[indicator]: indicator})
         figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8))
         figure.update_traces(hovertemplate="%{x|%m/%Y} · %{y:,.0f}<extra></extra>")
-        st.plotly_chart(figure, config={"displayModeBar": False})
+        st.plotly_chart(style_figure(figure), config={"displayModeBar": False}, width="stretch")
     st.subheader("Các thị trường đích được thống kê")
     try:
         destinations, source = read_destinations(chosen)
@@ -140,7 +140,7 @@ def show_trade(root):
                         color_discrete_sequence=["#167264"])
         figure.update_layout(height=max(250, 48 * len(ranked) + 85), margin=dict(l=8, r=14, t=8, b=8))
         figure.update_yaxes(title=None, automargin=True)
-        st.plotly_chart(figure, config={"displayModeBar": False})
+        st.plotly_chart(style_figure(figure), config={"displayModeBar": False}, width="stretch")
     with st.expander("Xem bảng số liệu theo thị trường"):
         st.dataframe(destinations.sort_values(destination_indicator, ascending=False), hide_index=True)
     st.caption(f"Nguồn: {source.name}. Bảng chỉ gồm các thị trường được nêu trong tệp.")
