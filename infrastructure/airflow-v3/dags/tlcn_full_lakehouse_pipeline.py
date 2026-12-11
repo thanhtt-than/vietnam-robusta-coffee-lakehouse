@@ -1,6 +1,6 @@
 """TLCN end-to-end Lakehouse pipeline for Airflow 3.4.0.
 Runs ingestion -> Bronze -> Silver -> Gold -> Data Marts in one DAG.
-Weekday schedule: 06:00 Asia/Ho_Chi_Minh; no historical catchup.
+Daily schedule: 02:00 Asia/Ho_Chi_Minh (after the London close); no catchup.
 Existing Data Marts are intentionally guarded because their builders are
 create-only; scheduled runs refresh Silver/Gold but skip existing marts.
 The ML feature mart is deliberately excluded.
@@ -102,7 +102,7 @@ docker exec {CONTAINER} test -f /workspace/src/iceberg/silver_exchange_rate.py
 docker exec {CONTAINER} test -f /workspace/src/iceberg/silver_london_futures.py
 docker exec {CONTAINER} test -f /workspace/data/open-meteo-12.48N107.97E419m_DakNong.csv
 docker exec {CONTAINER} test -f /workspace/data/open-meteo-12.83N108.13E481m_DaKLak.csv
-docker exec -w /workspace -e PYTHONPATH=/workspace {CONTAINER} python3 -c 'import requests, bs4, minio, dotenv, openpyxl; from src.bronze.minio_client import get_minio_client, get_bucket_name; assert get_minio_client().bucket_exists(get_bucket_name()), "MinIO bucket unavailable"'
+docker exec -w /workspace -e PYTHONPATH=/workspace {CONTAINER} python3 -c 'import requests, bs4, minio, dotenv, openpyxl, pandas, numpy, pyarrow, lightgbm, sklearn; from src.bronze.minio_client import get_minio_client, get_bucket_name; assert get_minio_client().bucket_exists(get_bucket_name()), "MinIO bucket unavailable"'
 echo TLCN_INGESTION_PREFLIGHT_PASSED
 echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
         2,
