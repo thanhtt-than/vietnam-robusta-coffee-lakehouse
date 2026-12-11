@@ -51,7 +51,8 @@ services:
       - lakehouse
 
   spark:
-    image: apache/spark:3.5.1-scala2.12-java17-python3-ubuntu
+    build: ./spark
+    image: tlcn-spark-ml:3.5.1
     container_name: tlcn-spark
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-lc"]

@@ -1,0 +1,11 @@
+# Light theme only: the dashboard's cards and charts are designed for a light surface.
+[theme]
+base = "light"
+primaryColor = "#0F6B5C"
+backgroundColor = "#F6F7F5"
+secondaryBackgroundColor = "#ECEFEB"
+textColor = "#1C2826"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
