@@ -279,113 +279,68 @@ def show_scores(scores, province, horizon):
     if one.empty:
         st.info("Chưa có bảng điểm cho lựa chọn này.")
         return
-    left, right = st.columns(2)
-    with left:
-        bar = go.Figure(go.Bar(
-            x=one.mae, y=one.model.map(MODEL_NAMES), orientation="h",
-            marker_color=[MODELS[k][1] for k in one.model],
-            text=[fmt(v) for v in one.mae], textposition="auto",
-            hovertemplate="%{y}<br>Sai số %{x:,.0f} đ/kg<extra></extra>",
-        ))
-        bar.update_layout(xaxis_title="đ/kg")
-        show_figure(f"Sai số trung bình tại {PROVINCE_NAMES[province]}", bar, "gold_mae_bar", 280)
-    with right:
-        comparable = board.loc[board.province.isin(PROVINCE_NAMES) & board.model.isin(MODELS)]
-        heat = comparable.pivot(index="province", columns="model", values="mae").reindex(
-            index=list(PROVINCE_NAMES), columns=list(MODELS))
-        chart = go.Figure(go.Heatmap(
-            z=heat.to_numpy(), x=[MODEL_NAMES[k] for k in heat.columns],
-            y=[PROVINCE_NAMES[k] for k in heat.index],
-            colorscale=[[0, "#def3e8"], [.55, "#f5e8ae"], [1, "#db9273"]],
-            colorbar=dict(title="đ/kg"), hoverongaps=False,
-            hovertemplate="%{y}<br>%{x}<br>Sai số %{z:,.0f} đ/kg<extra></extra>",
-        ))
-        chart.update_xaxes(ticktext=["Naive", "Ridge", "Random<br>Forest", "Histogram<br>GB"],
-                           tickvals=list(MODEL_NAMES.values()))
-        chart.update_yaxes(autorange="reversed")
-        show_figure("Sai số theo tỉnh và phương pháp", chart, "gold_mae_heat", 280)
-    st.caption("Sai số trung bình (MAE) càng nhỏ thì giá dự báo càng gần giá thực trên tập kiểm thử.")
-    with st.expander("Xem bảng điểm chi tiết"):
-        names = {"model": "Phương pháp", "rows": "Số lượt", "mae": "MAE (đ/kg)",
-                 "rmse": "RMSE (đ/kg)", "bias": "Bias (đ/kg)", "wape_pct": "WAPE (%)"}
-        table = one.sort_values("mae")[list(names)].copy()
-        table["model"] = table.model.map(MODEL_NAMES)
-        st.dataframe(table.rename(columns=names).round(2), hide_index=True, width="stretch")
+    render_forward_totals(rows)
+    history = rows.assign(
+        Tỉnh=province, Kỳ_hạn=f"+{horizon}", Mô_hình=MODEL_NAMES["naive"],
+        Phát_hành=rows.issue_vn.dt.strftime("%d/%m/%Y %H:%M:%S"),
+        Ngày_đầu_vào=rows.observation_date, Ngày_đích=rows.target_date.fillna(MISSING_TARGET),
+        Dự_báo=rows.predicted_vnd_kg, Thực_tế=rows.actual_vnd_kg,
+        Sai_số=(rows.predicted_vnd_kg - rows.actual_vnd_kg).abs().where(rows.scored_at_utc.notna()),
+        Trạng_thái=rows.scored_at_utc.notna().map({True: "Đã đối chiếu", False: "Chờ giá thực tế"}),
+    )
+    columns = ["Tỉnh", "Kỳ_hạn", "Phát_hành", "Ngày_đầu_vào", "Ngày_đích", "Mô_hình", "Dự_báo", "Thực_tế", "Sai_số", "Trạng_thái"]
+    history = history[columns].rename(columns={key:key.replace("_"," ") for key in columns})
+    history = history.rename(columns={"Dự báo":"Dự báo (đ/kg)","Thực tế":"Thực tế (đ/kg)","Sai số":"Sai số tuyệt đối (đ/kg)"})
+    st.dataframe(history, hide_index=True)
+    st.download_button("Tải CSV lịch sử", history.to_csv(index=False).encode("utf-8-sig"), file_name="lich-su-du-bao-robusta.csv")
 
 
-def show_backtest(rows, province):
-    if rows is None:
+def show_evaluation(run, province, horizon):
+    st.subheader("So sánh mô hình")
+    if run is None:
+        st.info("Chưa có lần thực nghiệm hoàn chỉnh. Dự báo đã phát hành vẫn đọc từ sổ BBW.")
         return
-    test = rows.loc[rows.province.eq(province) & rows.split.eq("test")].sort_values("target_date")
-    if test.empty:
-        st.info("Chưa có lượt kiểm thử cho lựa chọn này.")
+    meta, metrics, _ = run
+    st.caption("Kết quả trên dữ liệu lịch sử · Test hồi cứu · Mô hình được chọn bằng MAE Validation gộp bốn tỉnh.")
+    scope = st.radio("Phạm vi bảng điểm", ["Toàn bộ tỉnh", "Tỉnh đang chọn"], horizontal=True)
+    selected = metrics.loc[metrics.province_code.eq("ALL" if scope == "Toàn bộ tỉnh" else province)
+                           & metrics.horizon.eq(horizon)]
+    if selected.empty:
+        st.info("Chưa có kết quả cho phạm vi này.")
         return
-    first, last = test.target_date.agg(["min", "max"])
-    st.caption(f"Ngày mục tiêu từ {first:%d/%m/%Y} đến {last:%d/%m/%Y} · {test.target_date.nunique()} ngày có giá thực.")
-    show_figure("Giá thực và giá dự báo theo ngày", price_traces(test), "gold_lines")
-
-    st.caption("Naive dùng giá vừa quan sát của tỉnh. Ba mô hình học máy trong lần chạy này dùng tỉnh, lịch, thời tiết và nhiên liệu để ước lượng mức giá, nên có thể phản ứng chậm khi mặt bằng giá đổi nhanh.")
-    st.caption("Đường dự báo càng gần đường giá thực, sai số ngày đó càng nhỏ. Chọn tên mô hình trong chú giải để ẩn hoặc hiện đường.")
-    choices = [key for key in MODELS if key in set(test.model)]
-    if not choices:
-        return
-    model = st.selectbox("Phương pháp để xem sai số", choices, format_func=MODEL_NAMES.get, key="gold_error_model")
-    points = test.loc[test.model.eq(model)]
-    left, right = st.columns(2)
-    with left:
-        error = go.Figure(go.Bar(
-            x=points.target_date, y=points.error,
-            marker_color=np.where(points.error.ge(0), "#B75B33", "#3680AD"),
-            hovertemplate="%{x|%d/%m/%Y}<br>%{y:+,.0f} đ/kg<extra></extra>",
-        ))
-        error.add_hline(y=0, line_color=ACTUAL, line_width=1)
-        error.update_xaxes(tickformat="%d/%m")
-        error.update_layout(yaxis_title="đ/kg")
-        show_figure("Dự báo cao hay thấp hơn giá thực", error, "gold_signed_error", 300)
-    with right:
-        low = min(points.price.min(), points.prediction.min())
-        high = max(points.price.max(), points.prediction.max())
-        scatter = go.Figure(go.Scatter(
-            x=points.price, y=points.prediction, mode="markers", marker_color=MODELS[model][1],
-            marker_opacity=.72, customdata=points.target_date.dt.strftime("%d/%m/%Y"),
-            hovertemplate="%{customdata}<br>Thực %{x:,.0f}<br>Dự báo %{y:,.0f} đ/kg<extra></extra>",
-        ))
-        scatter.add_scatter(x=[low, high], y=[low, high], mode="lines", showlegend=False,
-                            line=dict(color=ACTUAL, dash="dot"), hoverinfo="skip")
-        scatter.update_yaxes(scaleanchor="x", scaleratio=1)
-        scatter.update_layout(xaxis_title="Giá thực (đ/kg)", yaxis_title="Giá dự báo (đ/kg)", showlegend=False)
-        show_figure("Mỗi điểm là một ngày kiểm thử", scatter, "gold_actual_vs_forecast", 300)
-    st.caption("Cột dương là dự báo cao. Trên biểu đồ điểm, điểm càng gần đường chéo thì giá dự báo càng sát.")
-    with st.expander("Xem và tải các lượt kiểm thử"):
-        fields = {"target_date": "Ngày mục tiêu", "issue_date": "Ngày lập", "model": "Phương pháp",
-                  "price": "Giá thực (đ/kg)", "prediction": "Dự báo (đ/kg)", "error": "Sai số (đ/kg)"}
-        detail = test[list(fields)].rename(columns=fields).copy()
-        detail["Phương pháp"] = detail["Phương pháp"].map(MODEL_NAMES)
-        detail = detail.round({fields[k]: 2 for k in ("price", "prediction", "error")})
-        st.dataframe(detail.sort_values("Ngày mục tiêu", ascending=False), hide_index=True,
-                     width="stretch", column_config={c: st.column_config.DateColumn(format="DD/MM/YYYY")
-                                                    for c in ("Ngày mục tiêu", "Ngày lập")})
-        st.download_button("Tải CSV kiểm thử", test.to_csv(index=False).encode("utf-8-sig"),
-                           f"robusta-kiem-thu-{province.lower()}.csv", mime="text/csv", key="gold_download")
-
-
-def show_legacy_ledger(root, province, horizon):
-    if not (root / "bbw_forward_price.sqlite").is_file():
-        return
-    with st.expander("Sổ BBW trước đây · theo số lần báo giá"):
-        ledger = load_forward_forecasts()
-        if ledger is None:
-            return
-        rows = ledger.loc[ledger.province.eq(province) & ledger.horizon.eq(horizon)].copy()
-        if rows.empty:
-            st.info("Sổ BBW chưa có lượt phát hành cho lựa chọn này.")
-            return
-        render_forward_totals(rows)
-        rows["issued_at_utc"] = pd.to_datetime(rows.issued_at_utc, utc=True, errors="coerce").dt.tz_convert(ZONE)
-        fields = {"issued_at_utc": "Phát hành (giờ Việt Nam)", "observation_date": "Ngày giá đầu vào",
-                  "target_date": "Ngày mục tiêu", "predicted_vnd_kg": "Dự báo (đ/kg)",
-                  "actual_vnd_kg": "Giá thực (đ/kg)"}
-        st.dataframe(rows[list(fields)].rename(columns=fields), hide_index=True, width="stretch")
+    winner = next(row["model"] for row in meta["selections"] if row["horizon"] == horizon)
+    val = selected.loc[selected.split.eq("validation")].set_index("model")
+    test = selected.loc[selected.split.eq("test")].set_index("model")
+    rows = []
+    for key, name in MODEL_NAMES.items():
+        if key not in val.index or key not in test.index:
+            rows.append({"Mô hình": name, "Lựa chọn": "Thiếu kết quả chấm cho phạm vi này"})
+            continue
+        a, b = val.loc[key], test.loc[key]
+        rows.append({"Mô hình":name, "MAE Validation":a.mae, "MAE Test":b.mae, "RMSE Test":b.rmse,
+                     "Mẫu Validation":a.rows, "Mẫu Test":b.rows,
+                     "Cải thiện Test": f"{fmt(b.improvement_pct,2)}%" if pd.notna(b.improvement_pct) else "Không xác định",
+                     "Lựa chọn":"Chọn theo Validation gộp" if key == winner else "Đã đánh giá"})
+    table = pd.DataFrame(rows)
+    st.dataframe(table, hide_index=True, column_config={
+        metric: st.column_config.NumberColumn(metric, format="localized")
+        for metric in ("MAE Validation", "MAE Test", "RMSE Test")})
+    if "MAE Test" in table and table["MAE Test"].notna().all() and test.common_rows.nunique()==1:
+        chart_card(px.bar(table, x="Mô hình", y="MAE Test", color="Mô hình",
+                          labels={"MAE Test":"MAE Test (đ/kg)"}, color_discrete_sequence=["#167264","#406fa1","#a46119"])
+                   .update_layout(showlegend=False,height=280))
+    st.caption("MAE là mức lệch tuyệt đối trung bình giữa giá dự báo và giá thực tế. Thấp hơn là tốt hơn.")
+    for decision in meta["selections"]:
+        h = decision["horizon"]
+        slice_ = metrics.loc[metrics.province_code.eq("ALL") & metrics.horizon.eq(h)]
+        reference = slice_.loc[slice_.split.eq("validation")].set_index("model")
+        best_test = slice_.loc[slice_.split.eq("test")].sort_values("mae").iloc[0]
+        model = decision["model"]
+        delta = reference.loc["naive","mae"] - reference.loc[model,"mae"]
+        text = (f"**+{h}: {MODEL_NAMES[model]}** · MAE Validation {fmt(decision['validation_mae'],2)} đ/kg. "
+                f"MAE thấp nhất trên Validation gộp, chênh {fmt(delta,2)} đ/kg so với Naive. "
+                f"MAE Test thấp nhất: {MODEL_NAMES[best_test.model]} ({fmt(best_test.mae,2)} đ/kg).")
+        st.markdown(text)
 
 
 def render_price_dashboard(read_mart=None):
