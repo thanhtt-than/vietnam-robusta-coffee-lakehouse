@@ -11,6 +11,7 @@ import plotly.express as px
 import streamlit as st
 
 from dashboard_layout import page_header
+from data_marts import PRICE_WEATHER
 
 from forward_forecasts import PROVINCE_NAMES
 
@@ -49,30 +50,43 @@ def read_destinations(month):
     return result, path
 
 
-def show_prices(root):
-    path = root / "ml1_offline_report/dataset.csv"
-    if not path.is_file():
-        st.info("Chưa có bộ giá BBW đã xác minh trong thư mục kết quả.")
+def show_prices(read_mart):
+    try:
+        quotes = read_mart(PRICE_WEATHER)
+    except FileNotFoundError:
+        st.info("Chưa có bản xuất Giá và thời tiết từ Gold.")
         return
-    quotes = pd.read_csv(path, parse_dates=["observation_date"])
-    province = st.selectbox("Tỉnh", list(PROVINCE_NAMES), format_func=PROVINCE_NAMES.get)
+    quotes = quotes.dropna(subset=["market_date", "province", "source_family", "price_series_key"]).copy()
+    quotes["coffee_price_vnd_kg"] = pd.to_numeric(quotes["coffee_price_vnd_kg"], errors="coerce")
+    quotes = quotes.dropna(subset=["coffee_price_vnd_kg"])
+    if quotes.empty:
+        st.info("Chưa có báo giá hợp lệ trong bản xuất Gold.")
+        return
+    provinces = sorted(quotes.province.unique(), key=lambda code: (code != "DAK_LAK", code))
+    province = st.selectbox("Tỉnh", provinces, format_func=lambda code: PROVINCE_NAMES.get(code, code))
+    quotes = quotes.loc[quotes.province.eq(province)]
+    sources = sorted(quotes.source_family.unique(), key=lambda code: (code != "bbw_coffee", code))
+    source = st.selectbox("Nguồn báo giá", sources)
+    quotes = quotes.loc[quotes.source_family.eq(source)]
+    series = quotes.drop_duplicates("price_series_key").set_index("price_series_key").series_code
+    series_key = st.selectbox("Chuỗi giá", sorted(series.index), format_func=lambda key: str(series[key]))
     count = st.selectbox("Số báo giá gần đây", [30, 90, 180], index=1)
-    frame = quotes.loc[quotes.province_code.eq(province)].sort_values("observation_date").tail(count)
+    frame = quotes.loc[quotes.price_series_key.eq(series_key)].sort_values("market_date").tail(count)
     if frame.empty:
         st.info("Chưa có báo giá lịch sử cho tỉnh này.")
         return
     first, last = frame.iloc[0], frame.iloc[-1]
     latest, low, high = st.columns(3)
-    latest.metric("Giá cuối kỳ", f"{number(last.price_vnd_kg)} đ/kg",
-                  delta=f"{last.price_vnd_kg - first.price_vnd_kg:+,.0f} đ/kg so với đầu kỳ".replace(",", "."))
-    low.metric("Thấp nhất trong kỳ", f"{number(frame.price_vnd_kg.min())} đ/kg")
-    high.metric("Cao nhất trong kỳ", f"{number(frame.price_vnd_kg.max())} đ/kg")
-    st.caption(f"Nguồn BBW đã xác minh · {first.observation_date:%d/%m/%Y}–{last.observation_date:%d/%m/%Y} · {len(frame)} báo giá.")
+    latest.metric("Giá cuối kỳ", f"{number(last.coffee_price_vnd_kg)} đ/kg",
+                  delta=f"{last.coffee_price_vnd_kg - first.coffee_price_vnd_kg:+,.0f} đ/kg so với đầu kỳ".replace(",", "."))
+    low.metric("Thấp nhất trong kỳ", f"{number(frame.coffee_price_vnd_kg.min())} đ/kg")
+    high.metric("Cao nhất trong kỳ", f"{number(frame.coffee_price_vnd_kg.max())} đ/kg")
+    st.caption(f"Gold · Nguồn {source} · {first.market_date:%d/%m/%Y}–{last.market_date:%d/%m/%Y} · {len(frame)} báo giá.")
     with st.container(border=True):
-        st.subheader(f"Diễn biến báo giá tại {PROVINCE_NAMES[province]}")
-        figure = px.line(frame, x="observation_date", y="price_vnd_kg", markers=True,
+        st.subheader(f"Diễn biến báo giá tại {PROVINCE_NAMES.get(province, province)}")
+        figure = px.line(frame, x="market_date", y="coffee_price_vnd_kg", markers=True,
                          color_discrete_sequence=["#167264"],
-                         labels={"observation_date": "Ngày ghi nhận", "price_vnd_kg": "Giá (đ/kg)"})
+                         labels={"market_date": "Ngày ghi nhận", "coffee_price_vnd_kg": "Giá (đ/kg)"})
         figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8))
         figure.update_traces(hovertemplate="%{x|%d/%m/%Y} · %{y:,.0f} đ/kg<extra></extra>")
         st.plotly_chart(figure, config={"displayModeBar": False})
@@ -130,17 +144,16 @@ def show_trade(root):
     with st.expander("Xem bảng số liệu theo thị trường"):
         st.dataframe(destinations.sort_values(destination_indicator, ascending=False), hide_index=True)
     st.caption(f"Nguồn: {source.name}. Bảng chỉ gồm các thị trường được nêu trong tệp.")
-    st.caption("Mở mục Xuất khẩu cà phê để xem kiểm thử dự báo +1 và +3 tháng.")
 
 
-def render_market_overview(supply_demand_path):
+def render_market_overview(supply_demand_path, read_mart):
     page_header("Theo dõi thị trường cà phê")
     root = Path(os.environ.get("ROBUSTA_ML_OUTPUT", ROOT / "output/ml"))
     section = st.radio("Nội dung thị trường",
                        ["Giá mua bán", "Xuất khẩu và thị trường đích", "Nhập khẩu và tiêu thụ"],
                        horizontal=True, key="market_section")
     if section == "Giá mua bán":
-        show_prices(root)
+        show_prices(read_mart)
     elif section == "Xuất khẩu và thị trường đích":
         show_trade(root)
     elif any(supply_demand_path.glob("*.parquet")):

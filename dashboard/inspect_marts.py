@@ -1,21 +1,13 @@
-﻿from pyspark.sql import SparkSession
+from pyspark.sql import SparkSession
 
-MARTS = [
-    "mart_coffee_market_daily",
-    "mart_coffee_price_trends",
-    "mart_futures_domestic_spread",
-    "mart_coffee_production_annual",
-    "mart_coffee_export_annual",
-    "mart_weather_price_impact",
-    "mart_fuel_price_impact",
-]
+from data_marts import GOLD_MARTS
 
 spark = SparkSession.builder.appName(
     "Inspect-Dashboard-Marts"
 ).getOrCreate()
 
 try:
-    for name in MARTS:
+    for name in GOLD_MARTS:
         path = f"/workspace/dashboard/data/{name}"
         df = spark.read.parquet(path)
 
@@ -27,6 +19,6 @@ try:
                 flush=True
             )
 
-    print(f"\nALL_{len(MARTS)}_DASHBOARD_SCHEMAS_PASSED", flush=True)
+    print(f"\nALL_{len(GOLD_MARTS)}_DASHBOARD_SCHEMAS_PASSED", flush=True)
 finally:
     spark.stop()

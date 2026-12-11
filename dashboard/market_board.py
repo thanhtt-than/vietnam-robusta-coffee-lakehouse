@@ -1,12 +1,13 @@
 """Comparative coffee market overview from the local PSD dashboard export."""
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from dashboard_layout import page_header
 
-MART = "mart_coffee_supply_demand"
+from data_marts import SUPPLY_DEMAND
 FIELDS = {
     "production_thousand_bags_60kg": "Sản lượng",
     "domestic_consumption_thousand_bags_60kg": "Tiêu thụ nội địa",
@@ -17,14 +18,14 @@ DEFAULTS = {"VM": "Việt Nam", "BR": "Brazil", "CO": "Colombia", "ID": "Indones
 COLORS = ["#157d6c", "#406fa1", "#a46119", "#7953a3", "#9c4d5e", "#3d777b"]
 
 
-def display_chart(figure, *, legend=False):
+def display_chart(figure, key, *, legend=False):
     figure.update_layout(
         height=245, margin=dict(l=8, r=12, t=28 if legend else 8, b=6),
         showlegend=legend, legend=dict(orientation="h", x=0, y=1.16, title=None),
     )
     figure.update_yaxes(automargin=True, gridcolor="rgba(125,125,125,.16)")
     figure.update_xaxes(automargin=True)
-    st.plotly_chart(figure, config={"displayModeBar": False}, width="stretch")
+    st.plotly_chart(figure, key=key, config={"displayModeBar": False}, width="stretch")
 
 
 def metric_value(value):
@@ -40,14 +41,14 @@ def panel_line(frame, field, color_map):
     chart.update_layout(hovermode="x unified")
     chart.update_traces(line_width=2.3, hovertemplate="%{y:,.0f} nghìn bao<extra>%{fullData.name}</extra>")
     chart.update_xaxes(tickformat="d")
-    display_chart(chart, legend=True)
+    display_chart(chart, "board_line_" + field, legend=True)
 
 
 def render_market_board(read_mart):
     with st.container(key="market_board"):
-        page_header("So sánh thị trường cà phê", "USDA PSD · Cà phê nhân · Nghìn bao 60 kg theo niên vụ")
+        page_header("Cung và cầu theo niên vụ", "USDA PSD · Cà phê nhân · Nghìn bao 60 kg theo niên vụ")
         try:
-            data = read_mart(MART)
+            data = read_mart(SUPPLY_DEMAND)
         except FileNotFoundError:
             st.info("Chưa có bản cung cầu Parquet cho trang so sánh thị trường.")
             return
@@ -57,6 +58,8 @@ def render_market_board(read_mart):
             return
 
         data = data[required].dropna(subset=["country_code", "market_year"]).copy()
+        for field in FIELDS:
+            data[field] = pd.to_numeric(data[field], errors="coerce").astype(float).replace([np.inf, -np.inf], np.nan)
         data["market_year"] = data.market_year.astype(int)
         if data.empty:
             st.info("Chưa có niên vụ hợp lệ để so sánh.")
@@ -117,20 +120,21 @@ def render_market_board(read_mart):
                                color_discrete_map=color_map, labels={field: "Nghìn bao 60 kg"})
                 chart.update_yaxes(title=None)
                 chart.update_xaxes(rangemode="tozero")
-                display_chart(chart)
+                display_chart(chart, "board_exports")
         with b, st.container(border=True):
             st.markdown(f"**Nhập khẩu và tiêu thụ · {reference_year}**")
             x, y, size = "imports_thousand_bags_60kg", "domestic_consumption_thousand_bags_60kg", "production_thousand_bags_60kg"
             points = current.dropna(subset=[x, y, size])
+            points = points.loc[points[size].ge(0)]
             if points.empty:
                 st.info("Chưa có số liệu để đối chiếu nhập khẩu và tiêu thụ.")
             else:
-                chart = px.scatter(points, x=x, y=y, color="Thị trường", size=size, size_max=34,
+                chart = px.scatter(points, x=x, y=y, color="Thị trường", size=size if points[size].max() > 0 else None, size_max=34,
                                    hover_name="Thị trường", color_discrete_map=color_map,
                                    labels={x: "Nhập khẩu (nghìn bao)", y: "Tiêu thụ (nghìn bao)", size: "Sản lượng"})
                 chart.update_traces(marker_sizemin=7)
-                display_chart(chart)
-                st.caption("Kích thước điểm thể hiện sản lượng.")
+                display_chart(chart, "board_imports")
+                st.caption("Mỗi điểm là một thị trường. Càng sang phải, lượng nhập khẩu càng lớn. Điểm lớn thể hiện sản lượng cao.")
         with st.expander("Xem và tải số liệu đã lọc"):
             table = current[["Thị trường", "market_year", *FIELDS]].rename(columns={"market_year": "Niên vụ", **FIELDS})
             st.dataframe(table, hide_index=True)
