@@ -78,7 +78,9 @@ with DAG(
         "create missing Data Marts only"
     ),
     start_date=datetime(2026, 11, 20, tzinfo=TZ),
-    schedule="0 6 * * *",
+    # 02:00 Vietnam time: after the London Robusta close (00:30, 23:30 in UK summer) and
+    # before the morning domestic quotes, so the factor forecast is issued ahead of its target.
+    schedule="0 2 * * *",
     catchup=False,
     max_active_runs=1,
     max_active_tasks=1,
@@ -208,4 +210,22 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             for tid, path, target in mart_specs
         ])
 
-    preflight >> ingestion >> bronze >> silver >> dimensions >> facts >> marts
+    # Rebuilt on every run (derived data), unlike the create-only marts above.
+    with TaskGroup(group_id="factor_forecast") as forecast:
+        chain(
+            task("mart_robusta_forecast_input_daily",
+                 spark("src/gold/marts/build_mart_robusta_forecast_input_daily.py", ["--write"])),
+            task("export_forecast_input", spark("dashboard/export_marts.py", ["mart_robusta_forecast_input_daily"])),
+            task("run_factor_forecast", python_job("src/ml/factor_forecast.py", [
+                "--input", "/workspace/dashboard/data/mart_robusta_forecast_input_daily",
+                "--output", "/workspace/output/ml/factor_forecast"])),
+            task("export_bbw_quote_versions", python_job("src/ml/audit/export_bbw_versions.py", [
+                "--output", "/workspace/output/ml/bbw_quote_versions.csv"])),
+            # Scores earlier forecasts against quotes captured since, then records this run's.
+            task("factor_forecast_ledger", python_job("src/ml/factor_forecast_ledger.py", [
+                "--runs", "/workspace/output/ml/factor_forecast",
+                "--quotes", "/workspace/output/ml/bbw_quote_versions.csv",
+                "--ledger", "/workspace/output/ml/factor_forecast_ledger.sqlite"])),
+        )
+
+    preflight >> ingestion >> bronze >> silver >> dimensions >> facts >> marts >> forecast

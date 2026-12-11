@@ -13,6 +13,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard_layout import chart_card, page_header
+from factor_forecast import TITLE as FACTOR_TITLE, render_factor_forecast
 from price_dashboard import TITLE, render_price_dashboard
 
 st.set_page_config(page_title="Theo dõi cà phê Robusta", page_icon="☕", layout="wide", initial_sidebar_state="auto")
@@ -27,6 +28,7 @@ NAMES = {
     "Cung & cầu": "mart_coffee_supply_demand",
     "Thời tiết": "mart_weather_price_impact",
     "Nhiên liệu": "mart_fuel_price_impact",
+    FACTOR_TITLE: None,
     TITLE: None,
 }
 
@@ -167,15 +169,15 @@ def optional_filter(df, col, label, key, all_label="Tất cả"):
         df = df[df[col].astype(str) == selected].copy()
     return df
 
-st.session_state.setdefault("dashboard_page", TITLE)
+st.session_state.setdefault("dashboard_page", FACTOR_TITLE)
 if st.session_state.dashboard_page not in NAMES:
-    st.session_state.dashboard_page = TITLE
+    st.session_state.dashboard_page = FACTOR_TITLE
 page = st.session_state.dashboard_page
 
 with st.sidebar:
     st.markdown("## ☕ Cà phê Robusta")
-    for heading, items in (("Đọc biểu đồ thị trường", [name for name in NAMES if name != TITLE]),
-                           ("Dự báo và hỗ trợ quyết định", [TITLE])):
+    for heading, items in (("Đọc biểu đồ thị trường", [name for name in NAMES if name not in (TITLE, FACTOR_TITLE)]),
+                           ("Dự báo và hỗ trợ quyết định", [FACTOR_TITLE, TITLE])):
         st.markdown(f"### {heading}")
         for item in items:
             st.button(item, key=f"dashboard_nav_{item}", width="stretch",
@@ -184,6 +186,10 @@ with st.sidebar:
     if NAMES[page] is not None and st.button("Tải lại dữ liệu", width="stretch"):
         read_mart.clear()
         st.rerun()
+
+if page == FACTOR_TITLE:
+    render_factor_forecast()
+    st.stop()
 
 if page == TITLE:
     render_price_dashboard()

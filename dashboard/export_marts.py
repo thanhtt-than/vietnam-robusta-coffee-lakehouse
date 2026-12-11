@@ -7,6 +7,7 @@ This script is read-only with respect to Iceberg: it reads Gold tables and
 overwrites only the dashboard/data/<mart_name> Parquet export directories.
 """
 
+import sys
 from pathlib import Path
 from pyspark.sql import SparkSession
 
@@ -23,6 +24,7 @@ MARTS = [
     "mart_coffee_supply_demand",              # DM11
     "mart_robusta_fx_price_transmission",     # DM15
     "mart_robusta_ml_features_daily",         # DM16
+    "mart_robusta_forecast_input_daily",      # input of src/ml/factor_forecast.py
 ]
 
 OUTPUT = Path("/workspace/dashboard/data")
@@ -61,14 +63,18 @@ def main():
     try:
         OUTPUT.mkdir(parents=True, exist_ok=True)
 
-        for name in MARTS:
+        names = sys.argv[1:] or MARTS  # pass mart names to export only those
+        unknown = set(names) - set(MARTS)
+        if unknown:
+            raise SystemExit(f"Unknown marts: {sorted(unknown)}")
+        for name in names:
             table = f"lakehouse.gold.{name}"
             destination = str(OUTPUT / name)
 
             print(f"EXPORT_START: {name}", flush=True)
             export_mart(spark, spark.table(table), destination, name)
 
-        print(f"ALL_{len(MARTS)}_DASHBOARD_EXPORTS_PASSED", flush=True)
+        print(f"ALL_{len(names)}_DASHBOARD_EXPORTS_PASSED", flush=True)
 
     finally:
         spark.stop()
