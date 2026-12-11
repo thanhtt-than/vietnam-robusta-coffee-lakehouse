@@ -23,15 +23,12 @@ DATA_DIR = Path(os.environ.get("ROBUSTA_DASHBOARD_DATA", Path(__file__).resolve(
 NAMES = {
     "So sánh thị trường": None,
     "Theo dõi thị trường": None,
-    "Tổng quan": "mart_coffee_market_daily",
-    "Xu hướng giá": "mart_coffee_price_trends",
-    "Nội địa & London": "mart_futures_domestic_spread",
-    "Sản xuất": "mart_coffee_production_annual",
-    "Xuất khẩu": "mart_coffee_export_annual",
-    "Cung & cầu": "mart_coffee_supply_demand",
-    "Thời tiết": "mart_weather_price_impact",
-    "Nhiên liệu": "mart_fuel_price_impact",
-    "Truyền dẫn giá & tỷ giá": "mart_robusta_fx_price_transmission",
+    "Tổng quan": PRICE_WEATHER,
+    "Xu hướng giá": PRICE_WEATHER,
+    "Nội địa & London": INTERNATIONAL,
+    "Cung & cầu": SUPPLY_DEMAND,
+    "Thời tiết": PRICE_WEATHER,
+    "Truyền dẫn giá & tỷ giá": INTERNATIONAL,
     "Phòng biểu đồ": None,
     FACTOR_TITLE: None,
     TITLE: None,
@@ -201,12 +198,6 @@ if page == "So sánh thị trường":
     render_market_board(read_mart)
     st.stop()
 
-if page == "Theo dõi thị trường":
-    from market_overview import render_market_overview
-
-    render_market_overview(DATA_DIR / "mart_coffee_supply_demand")
-    st.stop()
-
 if page == "Phòng biểu đồ":
     from custom_charts import render_custom_charts
 
@@ -217,7 +208,15 @@ if page == "Phòng biểu đồ":
         render_custom_charts(read_mart)
     st.stop()
 
-page_header(page, f"Nguồn: {NAMES[page]} · Bản xuất Parquet")
+descriptions = {
+    "Tổng quan": "Theo dõi giá thu mua gần nhất và thời tiết cùng tỉnh.",
+    "Xu hướng giá": "Đường trung bình làm dịu dao động giữa các lần báo giá. Chọn một chuỗi để theo dõi cùng nguồn.",
+    "Thời tiết": "Đọc lượng mưa và nhiệt độ cùng biến động giá theo ngày.",
+    "Truyền dẫn giá & tỷ giá": "So sánh giá nội địa và London sau khi quy về đồng/kg.",
+    "Nội địa & London": "Đối chiếu tốc độ tăng giảm giữa hai thị trường.",
+    "Cung & cầu": "So sánh sản lượng, tiêu thụ và tồn kho theo quốc gia và niên vụ.",
+}
+page_header(page, descriptions.get(page))
 try:
     df = read_mart(NAMES[page])
 except FileNotFoundError:
@@ -278,7 +277,7 @@ elif page == "Nội địa & London":
     df = filters_source_province(df, key_prefix="futures_")
     require_data(df)
     series_key = choices(df, "price_series_key", "Mã chuỗi giá nội địa", "futures_series")
-    x = numeric(df[df.price_series_key.astype(str) == series_key], "domestic_change_pct", "futures_avg_change_pct", "domestic_price_vnd_kg", "futures_avg_last_price", "change_gap_percentage_points")
+    x = numeric(df[df.price_series_key.astype(str) == series_key], "domestic_change_pct", "futures_avg_change_pct", "domestic_price_vnd_kg", "change_gap_percentage_points")
     require_data(x)
     st.info("Giá nội địa (VND/kg) và giá futures sử dụng đơn vị báo giá khác nhau. Chỉ so sánh biến động %, không lấy hiệu giá tuyệt đối.")
     a,b,c = st.columns(3)
@@ -290,53 +289,6 @@ elif page == "Nội địa & London":
         px.line(x.sort_values("market_date"), x="market_date", y=["domestic_change_pct", "futures_avg_change_pct"], title="So sánh phần trăm biến động", labels={"value":"%", "market_date":"Ngày", "variable":"Thị trường"}),
         px.line(x.sort_values("market_date"), x="market_date", y="change_gap_percentage_points", title="Chênh lệch biến động (điểm phần trăm)", labels={"market_date":"Ngày", "change_gap_percentage_points":"Điểm %"}),
     )
-
-elif page == "Sản xuất":
-    df = numeric(df, "coffee_area_thousand_ha", "coffee_production_thousand_tons", "yield_tons_per_ha", "production_growth_pct")
-    if df.geography_code.nunique() > 1:
-        geo = choices(df, "geography_name", "Khu vực", "production_geo")
-        df = df[df.geography_name == geo]
-    df = df.sort_values("production_year")
-    require_data(df)
-    last = df.iloc[-1]
-    a,b,c = st.columns(3)
-    a.metric("Sản lượng năm mới nhất", f"{n(last.coffee_production_thousand_tons, 1)} nghìn tấn")
-    b.metric("Diện tích", f"{n(last.coffee_area_thousand_ha, 1)} nghìn ha")
-    c.metric("Năng suất", f"{n(last.yield_tons_per_ha, 2)} tấn/ha")
-    view_chart_pair(
-        px.line(df, x="production_year", y="coffee_production_thousand_tons", markers=True,
-                title="Sản lượng cà phê", labels={"production_year": "Năm", "coffee_production_thousand_tons": "Nghìn tấn"}),
-        px.line(df, x="production_year", y="coffee_area_thousand_ha", markers=True,
-                title="Diện tích trồng", labels={"production_year": "Năm", "coffee_area_thousand_ha": "Nghìn ha"}),
-    )
-    view_chart(px.bar(df, x="production_year", y="yield_tons_per_ha", title="Năng suất cà phê",
-                      labels={"production_year": "Năm", "yield_tons_per_ha": "Tấn/ha"}))
-    st.caption("Lưu ý trạng thái số liệu sơ bộ/chính thức và các năm không có quan sát.")
-    st.dataframe(df[["production_year", "area_publication_status", "production_publication_status", "production_quality_status"]], hide_index=True, use_container_width=True)
-
-elif page == "Xuất khẩu":
-    df = numeric(df, "export_value_usd_thousand", "export_growth_yoy_pct", "destination_share_pct")
-    yr = filter_panel.selectbox("Năm xuất khẩu", sorted(df.export_year.dropna().unique().tolist(), reverse=True), key="export_year", width=220)
-    df = df[df.export_year == yr]
-    product = choices(df, "product_code", "Mã HS", "export_product")
-    df = df[df.product_code == product].copy()
-    require_data(df)
-    # World aggregates must not be summed together with partner rows; select one reporter/source slice.
-    reporter = choices(df, "reporter_code", "Reporter", "export_reporter")
-    df = df[df.reporter_code == reporter]
-    source = choices(df, "source_key", "Nguồn dữ liệu", "export_source")
-    df = df[df.source_key.astype(str) == source]
-    world = df[df.is_world_aggregate.fillna(False)]
-    partners = df[~df.is_world_aggregate.fillna(False)].copy()
-    st.info("Giá trị xuất khẩu tính bằng **nghìn USD**. Không cộng dòng World vào các thị trường đối tác để tránh đếm hai lần.")
-    a,b,c = st.columns(3)
-    a.metric("Tổng xuất khẩu (World)", f"{n(world.export_value_usd_thousand.iloc[0], 1)} nghìn USD" if not world.empty else "—")
-    b.metric("Số thị trường", f"{partners.partner_code.nunique():,}")
-    c.metric("Năm dữ liệu", str(yr))
-    top = partners.groupby("partner_name", as_index=False)["export_value_usd_thousand"].sum().nlargest(15, "export_value_usd_thousand")
-    if not top.empty:
-        view_chart(px.bar(top.sort_values("export_value_usd_thousand"), y="partner_name", x="export_value_usd_thousand", orientation="h", title="Top thị trường xuất khẩu", labels={"export_value_usd_thousand":"Nghìn USD", "partner_name":"Thị trường"}))
-    st.dataframe(partners[["partner_name", "export_value_usd_thousand", "destination_share_pct", "export_growth_yoy_pct", "quality_status"]].sort_values("export_value_usd_thousand", ascending=False), hide_index=True, use_container_width=True)
 
 elif page == "Thời tiết":
     df = time_filter(df)
@@ -491,11 +443,11 @@ elif page == "Truyền dẫn giá & tỷ giá":
         "rolling30_beta_domestic_on_fx",
         "rolling30_beta_domestic_on_futures_vnd", "quality_status",
     ]
-    require_columns(df, required, "DM15 / mart_robusta_fx_price_transmission")
+    require_columns(df, required, INTERNATIONAL)
     df = time_filter(df)
-    df = optional_filter(df, "source_family", "Nguồn giá nội địa", "dm15_source")
-    df = optional_filter(df, "province", "Tỉnh", "dm15_province")
-    df = optional_filter(df, "price_series_key", "Mã chuỗi giá", "dm15_series")
+    df = filters_source_province(df, key_prefix="dm15_")
+    series_key = choices(df, "price_series_key", "Chuỗi giá", "dm15_series")
+    df = df[df.price_series_key.astype(str).eq(series_key)]
     df = numeric(
         df,
         "domestic_price_vnd_kg", "futures_price_usd_per_tonne",
@@ -556,9 +508,9 @@ elif page == "Truyền dẫn giá & tỷ giá":
         ))
     with right:
         view_chart(px.line(
-            x, x="market_date", y=["basis_domestic_minus_futures_vnd_kg", "basis_pct_of_futures"],
+            x, x="market_date", y="basis_domestic_minus_futures_vnd_kg",
             line_group="series_group",
-            title="Basis: chênh lệch tuyệt đối và tỷ lệ",
+            title="Chênh lệch nội địa trừ London (đ/kg)",
             labels={"market_date": "Ngày", "value": "Giá trị", "variable": "Chỉ số"},
         ))
 
@@ -590,5 +542,5 @@ elif page == "Truyền dẫn giá & tỷ giá":
         "rolling30_beta_domestic_on_fx", "rolling30_beta_domestic_on_futures_vnd",
         "quality_status",
     ]
-    st.subheader("Bản ghi DM15")
-    st.dataframe(x[dm15_cols].tail(500), use_container_width=True, hide_index=True)
+    st.subheader("Bản ghi giá và tỷ giá")
+    st.dataframe(x[dm15_cols].tail(500), width="stretch", hide_index=True)

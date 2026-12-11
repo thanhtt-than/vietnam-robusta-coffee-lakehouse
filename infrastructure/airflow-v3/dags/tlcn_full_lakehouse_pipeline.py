@@ -137,6 +137,9 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
                 "src/iceberg/bronze_exchange_rate.py"), 60),
             task("bronze_london_futures", spark(
                 "src/iceberg/bronze_london_futures.py"), 90),
+            # Static statistics DOCX + USDA PSD objects; MERGE skips known records.
+            task("bronze_coffee_new_sources", spark(
+                "src/iceberg/bronze_coffee_new_sources.py", ["--write"])),
         ]
         chain(*bronze_tasks)
 
@@ -166,6 +169,8 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             ("gold_add_fx_sources", "src/iceberg/gold_add_fx_sources.py", []),
             ("gold_content_dimensions", "src/iceberg/gold_content_dimensions.py", ["--write"]),
             ("gold_add_trade_dimensions", "src/iceberg/gold_add_trade_dimensions.py", ["--write"]),
+            ("migrate_dim_source_psd", "src/iceberg/migrate_dim_source_psd.py", ["--write"]),
+            ("migrate_dim_geography_psd", "src/iceberg/migrate_dim_geography_psd.py", ["--write"]),
         ]
         chain(*[task(tid, spark(path, args)) for tid, path, args in specs])
 
@@ -210,6 +215,14 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
             for tid, path, target in mart_specs
         ])
 
+    # The dashboard reads these three consolidated marts; refresh and export daily.
+    with TaskGroup(group_id="dashboard_marts") as dashboard_marts:
+        chain(
+            task("publish_consolidated_marts", spark(
+                "src/gold/marts/build_mart_consolidation_candidates.py", ["--publish"]), 90),
+            task("export_dashboard_marts", spark("dashboard/export_marts.py"), 60),
+        )
+
     # Rebuilt on every run (derived data), unlike the create-only marts above.
     with TaskGroup(group_id="factor_forecast") as forecast:
         chain(
@@ -228,4 +241,4 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
                 "--ledger", "/workspace/output/ml/factor_forecast_ledger.sqlite"])),
         )
 
-    preflight >> ingestion >> bronze >> silver >> dimensions >> facts >> marts >> forecast
+    preflight >> ingestion >> bronze >> silver >> dimensions >> facts >> marts >> dashboard_marts >> forecast

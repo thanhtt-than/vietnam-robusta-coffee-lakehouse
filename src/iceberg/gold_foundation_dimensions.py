@@ -37,9 +37,17 @@ try:
         ("robusta_stock_totals_daily", "cutoff_date"),  
     ]
 
+    # A Silver table can be absent when its raw source was never loaded on
+    # this machine (e.g. Robusta stock); skip it instead of blocking all dims.
+    def present(inputs):
+        found = [i for i in inputs if spark.catalog.tableExists("lakehouse.silver." + i[0])]
+        for missing in sorted({i[0] for i in inputs} - {i[0] for i in found}):
+            print("SILVER_TABLE_SKIPPED_MISSING:", missing, flush=True)
+        return found
+
     date_df = None
 
-    for table, col in date_inputs:
+    for table, col in present(date_inputs):
         part = spark.table(
             "lakehouse.silver." + table
         ).select(F.col(col).cast("date").alias("full_date"))
@@ -77,8 +85,18 @@ try:
         F.year("full_date").alias("year")
     )
 
+    # USDA PSD market years start in 1960; gold_fact_psd needs every one.
+    year_first = first_year
+    psd_table = "lakehouse.silver.coffee_psd_observations"
+    if spark.catalog.tableExists(psd_table):
+        psd_first = spark.table(psd_table).agg(
+            F.min("market_year_start")
+        ).first()[0]
+        if psd_first is not None:
+            year_first = min(first_year, int(psd_first))
+
     dim_year = spark.range(
-        first_year, last_year + 1
+        year_first, last_year + 1
     ).select(
         F.col("id").cast("int").alias("year_key"),
         F.col("id").cast("int").alias("calendar_year")
@@ -149,7 +167,7 @@ try:
 
     sources = None
 
-    for table, col in source_inputs:
+    for table, col in present(source_inputs):
         part = spark.table(
             "lakehouse.silver." + table
         ).select(
@@ -189,10 +207,11 @@ try:
     )
 
     # Port dimension from Robusta stock Silver.
+    port_table = "lakehouse.silver.robusta_stock_port_daily"
+    port_present = spark.catalog.tableExists(port_table)
     port_codes = (
-        spark.table(
-            "lakehouse.silver.robusta_stock_port_daily"
-        )
+        (spark.table(port_table) if port_present
+         else spark.createDataFrame([], "port_id string"))
         .select(
             F.upper(
                 F.trim(F.col("port_id"))
@@ -262,6 +281,8 @@ try:
             ["port_key"]
         )
     }
+    if not port_present:
+        dimensions.pop("dim_port")  # keep existing ports untouched
 
     # 4. Validate all dimensions before any write.
     for name, (df, ddl, keys) in dimensions.items():
