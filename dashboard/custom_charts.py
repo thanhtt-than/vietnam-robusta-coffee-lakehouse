@@ -12,29 +12,17 @@ import streamlit as st
 
 from dashboard_layout import chart_card, page_header
 
-MARTS = {
-    'Tổng quan thị trường': 'mart_coffee_market_daily',
-    'Xu hướng giá': 'mart_coffee_price_trends',
-    'Nội địa & London': 'mart_futures_domestic_spread',
-    'Sản xuất': 'mart_coffee_production_annual',
-    'Xuất khẩu': 'mart_coffee_export_annual',
-    'Thời tiết': 'mart_weather_price_impact',
-    'Nhiên liệu': 'mart_fuel_price_impact',
-}
+from data_marts import INTERNATIONAL, PRICE_WEATHER, SUPPLY_DEMAND
 
-DATE_COLS = ('market_date', 'production_year', 'export_year')
-ID_COLS = {
-    'price_fact_key', 'production_fact_key', 'export_fact_key',
-    'date_key', 'price_series_key', 'fuel_series_key', 'source_key',
-    'destination_key', 'hs_product_key', 'year_key',
-    'raw_observation_count', 'source_key', 'fuel_fact_key',
+DAILY_MARTS = {
+    "Giá và thời tiết": PRICE_WEATHER,
+    "Robusta quốc tế": INTERNATIONAL,
 }
-DIMENSIONS = (
-    'province', 'source_family', 'coffee_source_family', 'series_code',
-    'fuel_source_family', 'fuel_series_code', 'fuel_region', 'fuel_unit',
-    'partner_name', 'is_world_aggregate', 'geography_name',
-    'reporter_code', 'product_code', 'quality_status',
-)
+MARTS = {**DAILY_MARTS, "Cung và cầu theo niên vụ": SUPPLY_DEMAND}
+
+DATE_COLS = ("market_date", "market_year")
+ID_COLS = {"unit_id", "reporting_year", "reporting_month", "market_year_start", "market_year_end"}
+DIMENSIONS = ("province", "source_family", "series_code", "country_name", "country_code", "quality_status")
 
 
 def _prepare(df: pd.DataFrame) -> pd.DataFrame:
@@ -68,13 +56,7 @@ def _filters(df, namespace):
             vals = sorted(df[col].dropna().unique().tolist(), key=str)
             if not vals:
                 continue
-            # Single choice by default where several distinct fuel/source series would be misleading.
-            default = []
-            if col in ('source_family', 'coffee_source_family', 'fuel_source_family'):
-                preferred = {'source_family': 'bbw_coffee', 'coffee_source_family': 'bbw_coffee',
-                             'fuel_source_family': 'bbw_fuel'}[col]
-                if preferred in vals:
-                    default = [preferred]
+            default = ["bbw_coffee"] if col == "source_family" and "bbw_coffee" in vals else []
             chosen = st.multiselect(col, vals, default=default,
                                      key=namespace + '_filter_' + col)
             if chosen:
@@ -151,7 +133,8 @@ def _one_mart(read_mart):
     dimensions = [c for c in DATE_COLS + DIMENSIONS if c in df.columns]
     x = st.selectbox('Trục X / nhóm dữ liệu', dimensions, key='studio_x')
     recommended = [c for c in ('coffee_price_vnd_kg', 'ma7_vnd_kg', 'ma30_vnd_kg',
-                                'export_value_usd_thousand') if c in metrics]
+                                'domestic_price_vnd_kg', 'futures_price_vnd_per_kg',
+                                'production_thousand_bags_60kg') if c in metrics]
     chosen = st.multiselect('Chỉ số Y (chọn nhiều)', metrics,
                              default=(recommended[:3] or metrics[:1]), key='studio_metrics')
     c1, c2, c3 = st.columns(3)
@@ -179,7 +162,7 @@ def _one_mart(read_mart):
         chart_card(fig)
     st.caption(f'{len(df):,} dòng sau lọc; {len(series):,} nhóm. Tương quan không hàm ý quan hệ nhân quả.')
     with st.expander('Dữ liệu dùng để vẽ'):
-        st.dataframe(series.head(1000), use_container_width=True, hide_index=True)
+        st.dataframe(series.head(1000), width="stretch", hide_index=True)
     st.download_button('Tải CSV biểu đồ', series.to_csv(index=False).encode('utf-8-sig'),
                        'robusta_custom_chart.csv', 'text/csv', key='studio_download')
 
@@ -190,13 +173,12 @@ def _series_per_mart(read_mart, caption, mart, key):
         st.warning(f'{caption}: không có ngày ở độ hạt hàng ngày, không thể ghép trực tiếp.')
         return None
     with st.expander('Bộ lọc ' + caption, expanded=True):
-        for col in ('province', 'source_family', 'coffee_source_family', 'fuel_source_family',
-                    'fuel_series_key', 'price_series_key'):
+        for col in ('province', 'source_family', 'price_series_key'):
             if col in df.columns:
                 values = sorted(df[col].dropna().unique().tolist(), key=str)
                 if not values:
                     continue
-                prefer = next((v for v in values if str(v) in ('DAK_LAK', 'bbw_coffee', 'bbw_fuel')), values[0])
+                prefer = next((v for v in values if str(v) in ('DAK_LAK', 'bbw_coffee')), values[0])
                 value = st.selectbox(col, values, index=values.index(prefer), key=key + col,
                                      format_func=str)
                 df = df[df[col] == value]
@@ -216,17 +198,14 @@ def _series_per_mart(read_mart, caption, mart, key):
 
 
 def _cross_mart(read_mart):
-    st.info('Ghép các chuỗi **theo ngày**, sau khi lọc riêng nguồn/tỉnh và tổng hợp từng chuỗi. '
-            'Chỉ hỗ trợ Data Mart có `market_date`; không ghép sản xuất/xuất khẩu theo năm với số liệu ngày.')
-    allowed = {label: mart for label, mart in MARTS.items()
-               if mart not in ('mart_coffee_production_annual', 'mart_coffee_export_annual')}
+    st.info('Ghép chuỗi giá, thời tiết và thị trường quốc tế theo ngày. Cung cầu được thống kê theo niên vụ.')
     left, right = st.columns(2)
     with left:
-        label_a = st.selectbox('Nguồn chỉ số A', list(allowed), index=1, key='cross_A_mart')
-        a = _series_per_mart(read_mart, 'A', allowed[label_a], 'cross_A_')
+        label_a = st.selectbox('Nguồn chỉ số A', list(DAILY_MARTS), key='cross_A_mart')
+        a = _series_per_mart(read_mart, 'A', DAILY_MARTS[label_a], 'cross_A_')
     with right:
-        label_b = st.selectbox('Nguồn chỉ số B', list(allowed), index=4, key='cross_B_mart')
-        b = _series_per_mart(read_mart, 'B', allowed[label_b], 'cross_B_')
+        label_b = st.selectbox('Nguồn chỉ số B', list(DAILY_MARTS), index=1, key='cross_B_mart')
+        b = _series_per_mart(read_mart, 'B', DAILY_MARTS[label_b], 'cross_B_')
     if a is None or b is None:
         return
     merged = a.merge(b, on='market_date', how='inner', validate='one_to_one').sort_values('market_date')
@@ -258,16 +237,18 @@ def _cross_mart(read_mart):
     st.caption(f'{len(merged):,} ngày có dữ liệu ở cả hai chuỗi. Hai trục Y khác đơn vị chỉ để so sánh xu hướng; '
                'không suy ra quan hệ nhân quả.')
     with st.expander('Dữ liệu ghép'):
-        st.dataframe(merged.head(1000), use_container_width=True, hide_index=True)
+        st.dataframe(merged.head(1000), width="stretch", hide_index=True)
     st.download_button('Tải CSV dữ liệu ghép', merged.to_csv(index=False).encode('utf-8-sig'),
                        'robusta_cross_mart.csv', 'text/csv', key='cross_download')
 
 
-def render_custom_charts(data_dir, read_mart):
+def render_custom_charts(read_mart):
     page_header('📊 Phòng phân tích biểu đồ')
     st.caption(f'Tùy chọn biểu đồ và kết hợp chỉ số từ {len(MARTS)} Data Mart • Nguồn: bản xuất Parquet')
     tab1, tab2 = st.tabs(['Thiết kế biểu đồ', 'Kết hợp chỉ số từ hai Data Mart'])
-    with tab1:
-        _one_mart(read_mart)
-    with tab2:
-        _cross_mart(read_mart)
+    for tab, render in ((tab1, _one_mart), (tab2, _cross_mart)):
+        with tab:
+            try:
+                render(read_mart)
+            except FileNotFoundError as exc:
+                st.info(str(exc))

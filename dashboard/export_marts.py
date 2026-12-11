@@ -7,25 +7,14 @@ This script is read-only with respect to Iceberg: it reads Gold tables and
 overwrites only the dashboard/data/<mart_name> Parquet export directories.
 """
 
-import sys
+import argparse
 from pathlib import Path
 from pyspark.sql import SparkSession
 
-MARTS = [
-    # Existing dashboard marts
-    "mart_coffee_market_daily",
-    "mart_coffee_price_trends",
-    "mart_futures_domestic_spread",
-    "mart_coffee_production_annual",
-    "mart_coffee_export_annual",
-    "mart_weather_price_impact",
-    "mart_fuel_price_impact",
-    # Final deep-analysis marts
-    "mart_coffee_supply_demand",              # DM11
-    "mart_robusta_fx_price_transmission",     # DM15
-    "mart_robusta_ml_features_daily",         # DM16
-    "mart_robusta_forecast_input_daily",      # input of src/ml/factor_forecast.py
-]
+from data_marts import GOLD_MARTS
+
+RESEARCH_MART = "mart_robusta_ml_features_daily"  # DM16
+FORECAST_INPUT = "mart_robusta_forecast_input_daily"  # input of src/ml/factor_forecast.py
 
 OUTPUT = Path("/workspace/dashboard/data")
 
@@ -44,6 +33,19 @@ def export_mart(spark, frame, destination, name):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--include-ml-features",
+        action="store_true",
+        help="Also export the legacy DM16 research table.",
+    )
+    parser.add_argument("names", nargs="*", help="Export only these marts.")
+    args = parser.parse_args()
+    unknown = set(args.names) - {*GOLD_MARTS, RESEARCH_MART, FORECAST_INPUT}
+    if unknown:
+        parser.error(f"unknown marts: {sorted(unknown)}")
+    marts = args.names or ((*GOLD_MARTS, RESEARCH_MART) if args.include_ml_features else GOLD_MARTS)
+
     spark = (
         SparkSession.builder
         .appName("Export-Gold-Marts-For-Streamlit")
@@ -63,18 +65,12 @@ def main():
     try:
         OUTPUT.mkdir(parents=True, exist_ok=True)
 
-        names = sys.argv[1:] or MARTS  # pass mart names to export only those
-        unknown = set(names) - set(MARTS)
-        if unknown:
-            raise SystemExit(f"Unknown marts: {sorted(unknown)}")
-        for name in names:
-            table = f"lakehouse.gold.{name}"
-            destination = str(OUTPUT / name)
-
+        frames = {name: spark.table(f"lakehouse.gold.{name}") for name in marts}
+        for name, frame in frames.items():
             print(f"EXPORT_START: {name}", flush=True)
-            export_mart(spark, spark.table(table), destination, name)
+            export_mart(spark, frame, OUTPUT / name, name)
 
-        print(f"ALL_{len(names)}_DASHBOARD_EXPORTS_PASSED", flush=True)
+        print(f"ALL_{len(marts)}_DASHBOARD_EXPORTS_PASSED", flush=True)
 
     finally:
         spark.stop()

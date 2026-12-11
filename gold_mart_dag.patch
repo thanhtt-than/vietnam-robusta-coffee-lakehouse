@@ -1,0 +1,98 @@
+diff --git a/infrastructure/airflow-v3/dags/tlcn_full_lakehouse_pipeline.py b/infrastructure/airflow-v3/dags/tlcn_full_lakehouse_pipeline.py
+--- a/infrastructure/airflow-v3/dags/tlcn_full_lakehouse_pipeline.py
++++ b/infrastructure/airflow-v3/dags/tlcn_full_lakehouse_pipeline.py
+@@ -1,11 +1,11 @@
+ """TLCN end-to-end Lakehouse pipeline for Airflow 3.4.0.
+ Runs ingestion -> Bronze -> Silver -> Gold -> Data Marts in one DAG.
+-Weekday schedule: 06:00 Asia/Ho_Chi_Minh; no historical catchup.
+-Existing Data Marts are intentionally guarded because their builders are
+-create-only; scheduled runs refresh Silver/Gold but skip existing marts.
++Daily schedule at 06:00 Asia/Ho_Chi_Minh with catchup disabled.
++TLCN_GOLD_MART_MODE selects legacy create-only or consolidated refresh.
+ The ML feature mart is deliberately excluded.
+ """
+ from datetime import datetime, timedelta
++from os import environ
+ from zoneinfo import ZoneInfo
+ import shlex
+ 
+@@ -24,6 +24,16 @@
+ )
+ GUARD_SCRIPT = "infrastructure/airflow-v3/spark_table_guard.py"
+ GUARD_PATH = "/workspace/" + GUARD_SCRIPT
++MART_MODE = environ.get("TLCN_GOLD_MART_MODE", "legacy")
++if MART_MODE not in ("legacy", "consolidated"):
++    raise ValueError("TLCN_GOLD_MART_MODE must be legacy or consolidated")
++
++CONSOLIDATED_BUILDER = "src/gold/marts/build_mart_consolidation_candidates.py"
++CONSOLIDATED_MARTS = (
++    ("price", "mart_coffee_price_weather"),
++    ("international", "mart_robusta_international"),
++    ("supply", "mart_coffee_supply_demand_snapshot"),
++)
+ 
+ def spark(script, args=()):
+     return shlex.join([
+@@ -74,8 +84,8 @@
+ with DAG(
+     dag_id="tlcn_full_lakehouse_pipeline",
+     description=(
+-        "Weekday incremental ingestion -> Bronze -> Silver -> Gold; "
+-        "create missing Data Marts only"
++        "Daily incremental ingestion -> Bronze -> Silver -> Gold; "
++        f"Gold Data Marts ({MART_MODE})"
+     ),
+     start_date=datetime(2026, 11, 20, tzinfo=TZ),
+     schedule="0 6 * * *",
+@@ -185,26 +195,31 @@
+             for tid, path in fact_specs
+         ])
+ 
+-    # These builders are create-only. The guard creates a missing mart once
+-    # and explicitly skips an existing one; it never claims to refresh it.
+     with TaskGroup(group_id="gold_data_marts") as marts:
+-        mart_specs = [
+-            ("mart_coffee_market_daily", "src/gold/marts/build_mart_coffee_market_daily.py", "lakehouse.gold.mart_coffee_market_daily"),
+-            ("mart_coffee_price_trends", "src/gold/marts/build_mart_coffee_price_trends.py", "lakehouse.gold.mart_coffee_price_trends"),
+-            ("mart_coffee_production_annual", "src/gold/marts/build_mart_coffee_production_annual.py", "lakehouse.gold.mart_coffee_production_annual"),
+-            ("mart_coffee_supply_demand", "src/gold/marts/build_mart_coffee_supply_demand.py", "lakehouse.gold.mart_coffee_supply_demand"),
+-            ("mart_coffee_supply_demand_snapshot", "src/gold/marts/build_mart_coffee_supply_demand_snapshot.py", "lakehouse.gold.mart_coffee_supply_demand_snapshot"),
+-            ("mart_coffee_trade_monthly", "src/gold/marts/build_mart_coffee_trade_monthly.py", "lakehouse.gold.mart_coffee_trade_monthly"),
+-            ("mart_fuel_price_impact", "src/gold/marts/build_mart_fuel_price_impact.py", "lakehouse.gold.mart_fuel_price_impact"),
+-            ("mart_futures_domestic_spread", "src/gold/marts/build_mart_futures_domestic_spread.py", "lakehouse.gold.mart_futures_domestic_spread"),
+-            ("mart_robusta_fx_price_transmission", "src/gold/marts/build_mart_robusta_fx_price_transmission.py", "lakehouse.gold.mart_robusta_fx_price_transmission"),
+-            ("mart_robusta_stock_analysis", "src/gold/marts/build_mart_robusta_stock_analysis.py", "lakehouse.gold.mart_robusta_stock_analysis"),
+-            ("mart_weather_price_impact", "src/gold/marts/build_mart_weather_price_impact.py", "lakehouse.gold.mart_weather_price_impact"),
+-            ("mart_coffee_export_annual", "src/gold/marts/build_mart_coffee_export_annual.py", "lakehouse.gold.mart_coffee_export_annual"),
+-        ]
+-        chain(*[
+-            create_mart_if_missing(tid, path, target)
+-            for tid, path, target in mart_specs
+-        ])
++        if MART_MODE == "consolidated":
++            chain(*[
++                task(tid, spark(CONSOLIDATED_BUILDER, ["--only", name, "--publish"]), 90)
++                for name, tid in CONSOLIDATED_MARTS
++            ])
++        else:
++            # Keep the old task IDs available during the dashboard migration.
++            mart_specs = [
++                ("mart_coffee_market_daily", "src/gold/marts/build_mart_coffee_market_daily.py", "lakehouse.gold.mart_coffee_market_daily"),
++                ("mart_coffee_price_trends", "src/gold/marts/build_mart_coffee_price_trends.py", "lakehouse.gold.mart_coffee_price_trends"),
++                ("mart_coffee_production_annual", "src/gold/marts/build_mart_coffee_production_annual.py", "lakehouse.gold.mart_coffee_production_annual"),
++                ("mart_coffee_supply_demand", "src/gold/marts/build_mart_coffee_supply_demand.py", "lakehouse.gold.mart_coffee_supply_demand"),
++                ("mart_coffee_supply_demand_snapshot", "src/gold/marts/build_mart_coffee_supply_demand_snapshot.py", "lakehouse.gold.mart_coffee_supply_demand_snapshot"),
++                ("mart_coffee_trade_monthly", "src/gold/marts/build_mart_coffee_trade_monthly.py", "lakehouse.gold.mart_coffee_trade_monthly"),
++                ("mart_fuel_price_impact", "src/gold/marts/build_mart_fuel_price_impact.py", "lakehouse.gold.mart_fuel_price_impact"),
++                ("mart_futures_domestic_spread", "src/gold/marts/build_mart_futures_domestic_spread.py", "lakehouse.gold.mart_futures_domestic_spread"),
++                ("mart_robusta_fx_price_transmission", "src/gold/marts/build_mart_robusta_fx_price_transmission.py", "lakehouse.gold.mart_robusta_fx_price_transmission"),
++                ("mart_robusta_stock_analysis", "src/gold/marts/build_mart_robusta_stock_analysis.py", "lakehouse.gold.mart_robusta_stock_analysis"),
++                ("mart_weather_price_impact", "src/gold/marts/build_mart_weather_price_impact.py", "lakehouse.gold.mart_weather_price_impact"),
++                ("mart_coffee_export_annual", "src/gold/marts/build_mart_coffee_export_annual.py", "lakehouse.gold.mart_coffee_export_annual"),
++            ]
++            chain(*[
++                create_mart_if_missing(tid, path, target)
++                for tid, path, target in mart_specs
++            ])
+ 
+     preflight >> ingestion >> bronze >> silver >> dimensions >> facts >> marts
