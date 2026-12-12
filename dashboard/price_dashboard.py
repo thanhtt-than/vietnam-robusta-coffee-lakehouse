@@ -70,7 +70,7 @@ def show_outlook(latest, province):
                "(khoảng 0h30 giờ Việt Nam), nên chỉ có giá trị khi lập sau giờ đó.")
     age = (pd.Timestamp.now(tz=ZONE).tz_localize(None).normalize() - row.last_quote_date).days
     if age > STALE_DAYS:
-        st.warning(f"Giá đầu vào đã cũ {age} ngày. DAG tlcn_full_lakehouse_pipeline (02:00 hằng ngày) dựng lại "
+        st.warning(f"Giá đầu vào đã cũ {age} ngày. DAG tlcn_full_lakehouse_pipeline (07:00 hằng ngày) dựng lại "
                    "mart_robusta_forecast_input_daily, xuất Parquet và chạy compare_models. Kiểm tra lần chạy "
                    "gần nhất của nhóm task factor_forecast, hoặc chạy tay ba bước trong docstring của "
                    "src/ml/compare_models.py.")

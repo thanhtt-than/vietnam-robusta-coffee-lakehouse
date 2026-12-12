@@ -145,7 +145,8 @@ def main():
     args = parser.parse_args()
 
     today = datetime.now(VN_TZ).date()
-    end = args.end_date or today
+    # BBW labels yesterday's quote with today's date until the next day, so stop at yesterday.
+    end = args.end_date or today - timedelta(days=1)
     if args.start_date > end:
         parser.error("--start-date must be <= --end-date")
     if end > today:
@@ -166,7 +167,7 @@ def main():
         "MODE: checkpoint-first; completed historical windows are not queried. "
         "Recent refreshes use one-day API windows."
     )
-    print("NOTE: today's quote may be provisional; Bronze stores raw snapshots.")
+    print("NOTE: today is skipped by default; BBW repeats yesterday's price under today's date.")
 
     run = start_run(DOMAIN, SOURCE)
     session = None
