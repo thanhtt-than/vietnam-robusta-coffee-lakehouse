@@ -188,7 +188,7 @@ def render_factor_forecast():
             "- **Nguồn giá nội địa:** bộ dữ liệu Mendeley đến hết 14/11/2024, sau đó là giá BBW (chocaphe). "
             "Mendeley có những quý lệch phiên so với London, BBW thì khớp đều. Điểm nối được ngắt, "
             "không tính biến động qua đó. Dữ liệu đọc từ Data Mart mart_robusta_forecast_input_daily.\n"
-            "- Giá xăng dầu và thời tiết không cải thiện dự báo ở các kỳ hạn này trong kiểm thử, nên không được dùng.")
+            "- Thêm giá xăng dầu hoặc thời tiết không làm dự báo tốt hơn trong kiểm thử cuốn chiếu, nên không được dùng. Chi tiết ở trang Lựa chọn đặc trưng.")
         st.caption(f"Dữ liệu {meta['data_from']} → {meta['data_to']} · {meta['rows']} dòng · "
                    f"Lần chạy {meta['run_id']} · " + " · ".join(
                        f"{name} {start} → {end}" for name, (start, end) in meta.get("source_ranges", {}).items()))

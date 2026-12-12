@@ -14,6 +14,7 @@ import streamlit as st
 
 from dashboard_layout import LABELS, chart_card, page_header, vn_number
 from factor_forecast import TITLE as FACTOR_TITLE, render_factor_forecast
+from feature_selection import TITLE as FEATURE_TITLE, render_feature_selection
 from data_marts import GOLD_MARTS, INTERNATIONAL, PRICE_WEATHER, SUPPLY_DEMAND
 from price_dashboard import TITLE, render_price_dashboard
 
@@ -183,7 +184,7 @@ def optional_filter(df, col, label, key, all_label="Tất cả"):
     return df
 
 sections = {
-    "Dự báo giá": [TITLE, FACTOR_TITLE],
+    "Dự báo giá": [TITLE, FACTOR_TITLE, FEATURE_TITLE],
     "Giá nội địa": ["Tổng quan", "Xu hướng giá", "Thời tiết", "Phòng biểu đồ"],
     "London và tỷ giá": ["Truyền dẫn giá & tỷ giá", "Nội địa & London"],
     "Cung và cầu": ["So sánh thị trường", "Cung & cầu", "Xuất khẩu theo tháng"],
@@ -196,6 +197,10 @@ if page == "Xuất khẩu theo tháng":
     from market_overview import show_trade
     page_header("Xuất khẩu Việt Nam theo tháng")
     show_trade(Path(os.getenv("ROBUSTA_ML_OUTPUT", Path(__file__).resolve().parents[1] / "output/ml")))
+    st.stop()
+
+if page == FEATURE_TITLE:
+    render_feature_selection()
     st.stop()
 
 if page == FACTOR_TITLE:
