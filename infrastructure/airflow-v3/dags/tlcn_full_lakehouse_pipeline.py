@@ -1,6 +1,6 @@
 """TLCN end-to-end Lakehouse pipeline for Airflow 3.4.0.
 Runs ingestion -> Bronze -> Silver -> Gold -> Data Marts in one DAG.
-Daily schedule: 02:00 Asia/Ho_Chi_Minh (after the London close); no catchup.
+Daily schedule: 07:00 Asia/Ho_Chi_Minh (after the London close); no catchup.
 Existing Data Marts are intentionally guarded because their builders are
 create-only; scheduled runs refresh Silver/Gold but skip existing marts.
 The ML feature mart is deliberately excluded.
@@ -78,9 +78,9 @@ with DAG(
         "create missing Data Marts only"
     ),
     start_date=datetime(2026, 11, 20, tzinfo=TZ),
-    # 02:00 Vietnam time: after the London Robusta close (00:30, 23:30 in UK summer) and
-    # before the morning domestic quotes, so the factor forecast is issued ahead of its target.
-    schedule="0 2 * * *",
+    # 07:00 Vietnam time: after the London Robusta close (00:30, 23:30 in UK summer), with
+    # yesterday's domestic quote final on BBW, and before the morning domestic quotes.
+    schedule="0 7 * * *",
     catchup=False,
     max_active_runs=1,
     max_active_tasks=1,
