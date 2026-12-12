@@ -1,0 +1,21 @@
+{
+  "run_id": "c534da1938f1469d96f7e45d586d042a",
+  "domain": "exchange_rate",
+  "source": "googlefinance_sheet",
+  "started_at_utc": "2026-12-11T19:01:15.824052+00:00",
+  "finished_at_utc": "2026-12-11T19:01:27.194180+00:00",
+  "status": "SUCCESS",
+  "batch_id": "20261211T190127Z_07b69d3c",
+  "raw_object_key": "bronze/exchange_rate/source=googlefinance_sheet/ingestion_date=2026-12-11/batch_id=20261211t190127z_07b69d3c/raw/googlefinance_exchange_rate.json",
+  "metadata_object_key": "bronze/exchange_rate/source=googlefinance_sheet/ingestion_date=2026-12-11/batch_id=20261211t190127z_07b69d3c/metadata.json",
+  "size_bytes": 244884,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "api_requests": 1,
+    "response_bytes": 244884,
+    "raw_objects_uploaded": 1,
+    "usd_vnd_records": 3231,
+    "eur_vnd_records": 3552
+  }
+}

@@ -100,18 +100,22 @@ def canonicalize(valid):
     agg = d.groupBy(*KEY).agg(
         F.count('*').cast('long').alias('raw_observation_count'),
         F.countDistinct('_metric_signature').cast('long').alias('distinct_measurement_count'),
+        # Open-Meteo revises its provisional recent days; the nightly 3-day refresh
+        # therefore sees changed values. Those are revisions, not conflicts.
+        F.min(F.col('record_type') == 'open_meteo_json_daily').alias('_refresh_only'),
     )
     window = Window.partitionBy(*KEY).orderBy(
-        # For conflicting reports, deterministically choose a source record;
-        # DO NOT claim this is necessarily the most accurate weather measurement.
-        F.col('object_key').asc(), F.col('record_position').asc(), F.col('record_id').asc()
+        # Latest fetch first: object keys carry ingestion_date/batch_id, so the
+        # newest refresh holds the revised value. Ties are deterministic.
+        F.col('object_key').desc(), F.col('record_position').asc(), F.col('record_id').asc()
     )
     selected = d.withColumn('_rn', F.row_number().over(window)).filter('_rn = 1')
     final = selected.join(agg, KEY, 'inner').select(
         'source_series_id', 'source', 'province', 'observation_date',
         'latitude', 'longitude', 'elevation_m', 'source_timezone',
         'weather_code', *NUMERICS, 'raw_observation_count', 'distinct_measurement_count',
-        F.when(F.col('distinct_measurement_count') > 1, F.lit('MEASUREMENT_CONFLICT_REVIEW'))
+        F.when((F.col('distinct_measurement_count') > 1) & ~F.col('_refresh_only'),
+               F.lit('MEASUREMENT_CONFLICT_REVIEW'))
          .otherwise(F.lit('PASS')).alias('quality_status'),
         F.col('record_id').alias('selected_bronze_record_id'),
         F.col('object_key').alias('selected_bronze_object_key'),

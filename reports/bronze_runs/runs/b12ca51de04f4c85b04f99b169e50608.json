@@ -1,0 +1,22 @@
+{
+  "run_id": "b12ca51de04f4c85b04f99b169e50608",
+  "domain": "weather",
+  "source": "open_meteo_archive",
+  "started_at_utc": "2026-12-11T19:00:56.272535+00:00",
+  "finished_at_utc": "2026-12-11T19:01:13.719578+00:00",
+  "status": "SUCCESS",
+  "batch_id": "b12ca51de04f4c85b04f99b169e50608",
+  "raw_object_key": null,
+  "metadata_object_key": null,
+  "size_bytes": null,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "total_stations": 4,
+    "succeeded_stations": 4,
+    "failed_stations": 0,
+    "fetch_days": 12,
+    "refresh_days": 12,
+    "uploaded_chunks": 4
+  }
+}

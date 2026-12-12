@@ -124,13 +124,19 @@ def show_ledger():
                      "MAE giữ nguyên giá (đ/kg)": fmt(done.naive_abs_error_vnd_kg.mean(), "") if len(done) else "—",
                      "Khoảng 80% chứa giá thật": f"{done.inside_80.mean():.0%}" if len(done) else "—"})
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-    recent = ledger.head(30).assign(province=lambda d: d.province.map(PROVINCES).fillna(d.province),
-                                    horizon=lambda d: d.horizon.map(HORIZON_NAMES))
-    st.dataframe(recent.drop(columns=["issued_at_utc"]), hide_index=True, column_config={
-        "province": "Tỉnh", "origin_date": "Ngày gốc", "horizon": "Kỳ hạn", "predicted_vnd_kg": "Dự báo",
-        "lo80_vnd_kg": "Cận dưới 80%", "hi80_vnd_kg": "Cận trên 80%", "target_date": "Ngày đích",
-        "actual_vnd_kg": "Giá thật", "abs_error_vnd_kg": "Sai số", "naive_abs_error_vnd_kg": "Sai số Naive",
-        "inside_80": "Trong khoảng", "void_reason": "Lý do loại"})
+    recent = ledger.head(30)
+    day = lambda s: pd.to_datetime(s).dt.strftime("%d/%m/%Y").fillna("chưa có")  # noqa: E731
+    price = lambda s: s.map(lambda v: fmt(v, ""))  # noqa: E731
+    st.dataframe(pd.DataFrame({
+        "Tỉnh": recent.province.map(PROVINCES).fillna(recent.province),
+        "Ngày gốc": day(recent.origin_date), "Kỳ hạn": recent.horizon.map(HORIZON_NAMES),
+        "Dự báo (đ/kg)": price(recent.predicted_vnd_kg),
+        "Khoảng 80% (đ/kg)": price(recent.lo80_vnd_kg) + " – " + price(recent.hi80_vnd_kg),
+        "Ngày đích": day(recent.target_date), "Giá thật": price(recent.actual_vnd_kg),
+        "Sai số": price(recent.abs_error_vnd_kg), "Sai số Naive": price(recent.naive_abs_error_vnd_kg),
+        "Trong khoảng": recent.inside_80.map({1: "Có", 0: "Không", True: "Có", False: "Không"}).fillna("—"),
+        "Lý do loại": recent.void_reason.fillna("—"),
+    }), hide_index=True)
 
 
 def show_reliability(metrics):
@@ -182,7 +188,7 @@ def render_factor_forecast():
             "- **Nguồn giá nội địa:** bộ dữ liệu Mendeley đến hết 14/11/2024, sau đó là giá BBW (chocaphe). "
             "Mendeley có những quý lệch phiên so với London, BBW thì khớp đều. Điểm nối được ngắt, "
             "không tính biến động qua đó. Dữ liệu đọc từ Data Mart mart_robusta_forecast_input_daily.\n"
-            "- Giá xăng dầu và thời tiết không cải thiện dự báo ở các kỳ hạn này trong kiểm thử, nên không được dùng.")
+            "- Thêm giá xăng dầu hoặc thời tiết không làm dự báo tốt hơn trong kiểm thử cuốn chiếu, nên không được dùng. Chi tiết ở trang Lựa chọn đặc trưng.")
         st.caption(f"Dữ liệu {meta['data_from']} → {meta['data_to']} · {meta['rows']} dòng · "
                    f"Lần chạy {meta['run_id']} · " + " · ".join(
                        f"{name} {start} → {end}" for name, (start, end) in meta.get("source_ranges", {}).items()))
