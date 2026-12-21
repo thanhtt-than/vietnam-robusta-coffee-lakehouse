@@ -17,13 +17,11 @@ if ICEBERG_UTILS_DIR.is_dir():
 from minio_direct import spark_session
 
 MARTS = [
-    "mart_coffee_market_daily",
-    "mart_coffee_price_trends",
-    "mart_futures_domestic_spread",
-    "mart_coffee_production_annual",
-    "mart_coffee_export_annual",
-    "mart_weather_price_impact",
-    "mart_fuel_price_impact",
+    "mart_coffee_price_weather",
+    "mart_robusta_international",
+    "mart_coffee_supply_demand_snapshot",
+    "mart_robusta_forecast_input_daily",
+    "mart_robusta_ml_features_daily",
 ]
 
 SUPPORTING_TABLES = [
@@ -55,13 +53,11 @@ SUPPORTING_TABLES = [
 # Candidate keys describe the intended grain. A check runs only when all
 # listed columns exist in the actual table schema.
 GRAIN_KEYS = {
-    "mart_coffee_market_daily": ["market_date", "province"],
-    "mart_coffee_price_trends": ["market_date", "province", "price_series_key"],
-    "mart_futures_domestic_spread": ["market_date", "province", "price_series_key"],
-    "mart_coffee_production_annual": ["year", "province"],
-    "mart_coffee_export_annual": ["export_year", "partner_name", "product_code", "is_world_aggregate"],
-    "mart_weather_price_impact": ["market_date", "province", "price_series_key"],
-    "mart_fuel_price_impact": ["market_date", "province", "price_series_key", "fuel_series_key"],
+    "mart_coffee_price_weather": ["market_date", "province", "price_series_key"],
+    "mart_robusta_international": ["market_date", "province", "price_series_key"],
+    "mart_coffee_supply_demand_snapshot": ["country_code", "commodity_code", "market_year"],
+    "mart_robusta_forecast_input_daily": ["market_date", "province"],
+    "mart_robusta_ml_features_daily": ["market_date", "province", "price_series_key"],
 }
 
 DATE_COLUMNS = ["market_date", "trade_date", "effective_date", "export_year", "year"]

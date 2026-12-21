@@ -197,18 +197,7 @@ echo TLCN_PIPELINE_PREFLIGHT_PASSED""",
     # and explicitly skips an existing one; it never claims to refresh it.
     with TaskGroup(group_id="gold_data_marts") as marts:
         mart_specs = [
-            ("mart_coffee_market_daily", "src/gold/marts/build_mart_coffee_market_daily.py", "lakehouse.gold.mart_coffee_market_daily"),
-            ("mart_coffee_price_trends", "src/gold/marts/build_mart_coffee_price_trends.py", "lakehouse.gold.mart_coffee_price_trends"),
-            ("mart_coffee_production_annual", "src/gold/marts/build_mart_coffee_production_annual.py", "lakehouse.gold.mart_coffee_production_annual"),
-            ("mart_coffee_supply_demand", "src/gold/marts/build_mart_coffee_supply_demand.py", "lakehouse.gold.mart_coffee_supply_demand"),
             ("mart_coffee_supply_demand_snapshot", "src/gold/marts/build_mart_coffee_supply_demand_snapshot.py", "lakehouse.gold.mart_coffee_supply_demand_snapshot"),
-            ("mart_coffee_trade_monthly", "src/gold/marts/build_mart_coffee_trade_monthly.py", "lakehouse.gold.mart_coffee_trade_monthly"),
-            ("mart_fuel_price_impact", "src/gold/marts/build_mart_fuel_price_impact.py", "lakehouse.gold.mart_fuel_price_impact"),
-            ("mart_futures_domestic_spread", "src/gold/marts/build_mart_futures_domestic_spread.py", "lakehouse.gold.mart_futures_domestic_spread"),
-            ("mart_robusta_fx_price_transmission", "src/gold/marts/build_mart_robusta_fx_price_transmission.py", "lakehouse.gold.mart_robusta_fx_price_transmission"),
-            ("mart_robusta_stock_analysis", "src/gold/marts/build_mart_robusta_stock_analysis.py", "lakehouse.gold.mart_robusta_stock_analysis"),
-            ("mart_weather_price_impact", "src/gold/marts/build_mart_weather_price_impact.py", "lakehouse.gold.mart_weather_price_impact"),
-            ("mart_coffee_export_annual", "src/gold/marts/build_mart_coffee_export_annual.py", "lakehouse.gold.mart_coffee_export_annual"),
         ]
         chain(*[
             create_mart_if_missing(tid, path, target)

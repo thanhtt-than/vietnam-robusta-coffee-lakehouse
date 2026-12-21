@@ -48,7 +48,6 @@ EXPECTED_GOLD = [
     "fact_robusta_stock_port",
     "fact_robusta_stock_totals",
     "fact_weather_daily",
-    "mart_coffee_production_annual",
 ]
 
 

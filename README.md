@@ -39,7 +39,7 @@ Giá cà phê Robusta nội địa thay đổi mỗi ngày và chịu ảnh hư�
 3. **Dự báo** giá thu mua theo tỉnh cho phiên kế tiếp và sau 7 phiên; mô hình được học lại mỗi ngày.
 4. **Hiển thị** trên dashboard Streamlit: giá, dự báo, khoảng giá rủi ro, truyền dẫn giá London và tỷ giá, thời tiết, cung cầu, xuất khẩu.
 
-Toàn bộ quy trình chạy hằng ngày lúc **07:00 (giờ Việt Nam)** bằng một DAG Apache Airflow gồm 62 tác vụ.
+Toàn bộ quy trình chạy hằng ngày lúc **07:00 (giờ Việt Nam)** bằng một DAG Apache Airflow gồm 51 tác vụ.
 
 ## Tính năng chính
 
@@ -81,14 +81,14 @@ flowchart LR
     AF{{Airflow DAG<br/>07:00 hằng ngày}} -.điều phối.-> B & S & G & ML
 ```
 
-| Thành phần | Vai trò | Container |
-|---|---|---|
-| MinIO | Lưu trữ đối tượng (S3) cho dữ liệu gốc và file Iceberg | `tlcn-minio-test` (alias `minio`) |
-| Apache Iceberg | Định dạng bảng cho Bronze, Silver, Gold | (thư viện trong Spark) |
-| Project Nessie + PostgreSQL | Catalog Iceberg, quản lý phiên bản | `tlcn-nessie`, `tlcn-nessie-db` |
-| Apache Spark 3.5 | Biến đổi dữ liệu, chạy script thu thập và mô hình | `tlcn-spark` |
-| Apache Airflow 3.4 | Lập lịch và điều phối DAG | `tlcn-airflow-v3-*` |
-| Streamlit | Dashboard | chạy trên máy host |
+| Thành phần                  | Vai trò                                                | Container                         |
+| --------------------------- | ------------------------------------------------------ | --------------------------------- |
+| MinIO                       | Lưu trữ đối tượng (S3) cho dữ liệu gốc và file Iceberg | `tlcn-minio-test` (alias `minio`) |
+| Apache Iceberg              | Định dạng bảng cho Bronze, Silver, Gold                | (thư viện trong Spark)            |
+| Project Nessie + PostgreSQL | Catalog Iceberg, quản lý phiên bản                     | `tlcn-nessie`, `tlcn-nessie-db`   |
+| Apache Spark 3.5            | Biến đổi dữ liệu, chạy script thu thập và mô hình      | `tlcn-spark`                      |
+| Apache Airflow 3.4          | Lập lịch và điều phối DAG                              | `tlcn-airflow-v3-*`               |
+| Streamlit                   | Dashboard                                              | chạy trên máy host                |
 
 **Các nhóm tác vụ trong DAG `tlcn_full_lakehouse_pipeline`:**
 
@@ -100,15 +100,15 @@ flowchart LR
 
 ## Nguồn dữ liệu
 
-| Dữ liệu | Nguồn | Tần suất |
-|---|---|---|
-| Giá cà phê nhân xô theo tỉnh | [BBW / chocaphe](https://bbw.vn) | Hằng ngày |
-| Giá Robusta London (ICE) | CSV lịch sử + [giacaphe.com](https://giacaphe.com) | Hằng ngày |
-| Tỷ giá USD/VND | CSV lịch sử + Google Finance | Hằng ngày |
-| Thời tiết (mưa, nhiệt độ) theo tỉnh | [Open‑Meteo](https://open-meteo.com) | Hằng ngày |
-| Giá xăng dầu | BBW; lịch sử từ 2019 cào từ thông cáo [Petrolimex](https://www.petrolimex.com.vn) | Theo kỳ điều chỉnh |
-| Xuất khẩu cà phê theo tháng | Tổng cục Thống kê (CSV) | Hằng tháng |
-| Cung cầu thế giới | USDA PSD | Hằng năm |
+| Dữ liệu                             | Nguồn                                                                             | Tần suất           |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ------------------ |
+| Giá cà phê nhân xô theo tỉnh        | [BBW / chocaphe](https://bbw.vn)                                                  | Hằng ngày          |
+| Giá Robusta London (ICE)            | CSV lịch sử + [giacaphe.com](https://giacaphe.com)                                | Hằng ngày          |
+| Tỷ giá USD/VND                      | CSV lịch sử + Google Finance                                                      | Hằng ngày          |
+| Thời tiết (mưa, nhiệt độ) theo tỉnh | [Open‑Meteo](https://open-meteo.com)                                              | Hằng ngày          |
+| Giá xăng dầu                        | BBW; lịch sử từ 2019 cào từ thông cáo [Petrolimex](https://www.petrolimex.com.vn) | Theo kỳ điều chỉnh |
+| Xuất khẩu cà phê theo tháng         | Tổng cục Thống kê (CSV)                                                           | Hằng tháng         |
+| Cung cầu thế giới                   | USDA PSD                                                                          | Hằng năm           |
 
 > **Lưu ý về BBW:** khi lấy giá của ngày D ngay trong ngày D (trước khoảng buổi trưa), BBW trả về giá của ngày D−1 nhưng gắn nhãn ngày D. Vì vậy lần chạy hằng ngày chỉ lấy đến **hôm qua** và lấy lại 3 ngày gần nhất mỗi lần.
 
@@ -116,27 +116,27 @@ flowchart LR
 
 Mô hình dự báo **mức thay đổi** của giá so với giá gần nhất, dựa trên giá nội địa, giá London quy đổi ra VND và độ lệch giữa hai giá này so với trung bình 60 phiên.
 
-| Mô hình | Ý tưởng |
-|---|---|
-| Naive | Giữ nguyên giá gần nhất (mốc so sánh) |
-| ARIMA | Mô hình chuỗi thời gian, chọn bậc theo AIC |
+| Mô hình   | Ý tưởng                                              |
+| --------- | ---------------------------------------------------- |
+| Naive     | Giữ nguyên giá gần nhất (mốc so sánh)                |
+| ARIMA     | Mô hình chuỗi thời gian, chọn bậc theo AIC           |
 | Ridge‑ECM | Hồi quy Ridge dạng hiệu chỉnh sai số theo giá London |
-| XGBoost | Cây tăng cường trên cùng bộ đặc trưng |
-| LSTM | Mạng hồi quy trên chuỗi 20 phiên |
+| XGBoost   | Cây tăng cường trên cùng bộ đặc trưng                |
+| LSTM      | Mạng hồi quy trên chuỗi 20 phiên                     |
 
 **Kết quả trên dữ liệu 2026 (chưa dùng khi chọn mô hình), MAE đơn vị đ/kg:**
 
-| Mô hình | Phiên kế tiếp | So với Naive | Sau 7 phiên | So với Naive |
-|---|---|---|---|---|
-| Naive | 743 | — | 2.110 | — |
-| ARIMA | 743 | 0% | 2.110 | 0% |
-| **Ridge‑ECM** | **466** | **−37,3%** (p < 0,001) | 2.123 | +0,6% |
-| XGBoost | 468 | −37,0% | 2.030 | −3,8% (p = 0,09) |
-| LSTM | 478 | −35,8% | 2.299 | +9,0% |
+| Mô hình       | Phiên kế tiếp | So với Naive           | Sau 7 phiên | So với Naive     |
+| ------------- | ------------- | ---------------------- | ----------- | ---------------- |
+| Naive         | 743           | —                      | 2.110       | —                |
+| ARIMA         | 743           | 0%                     | 2.110       | 0%               |
+| **Ridge‑ECM** | **466**       | **−37,3%** (p < 0,001) | 2.123       | +0,6%            |
+| XGBoost       | 468           | −37,0%                 | 2.030       | −3,8% (p = 0,09) |
+| LSTM          | 478           | −35,8%                 | 2.299       | +9,0%            |
 
 - **Phiên kế tiếp:** dùng Ridge‑ECM, sai số giảm khoảng 37% so với giữ nguyên giá.
 - **Sau 7 phiên:** không mô hình nào tốt hơn Naive một cách có ý nghĩa thống kê trên giai đoạn chọn mô hình 2023–2025, nên hệ thống giữ Naive.
-- **Thời tiết và giá xăng dầu** đã được thử thêm vào mô hình và bị loại vì không cải thiện dự báo (chi tiết trên trang *Lựa chọn đặc trưng* của dashboard).
+- **Thời tiết và giá xăng dầu** đã được thử thêm vào mô hình và bị loại vì không cải thiện dự báo (chi tiết trên trang _Lựa chọn đặc trưng_ của dashboard).
 
 ![Sai số theo năm](docs/images/mae_by_year.png)
 
@@ -185,12 +185,12 @@ cd vietnam-robusta-coffee-lakehouse
 
 Tạo `.env` ở thư mục gốc (dùng cho Spark, Nessie và các script) và `infrastructure/airflow-v3/.env` (dùng cho Airflow). Các file này đã nằm trong `.gitignore`, **không commit**.
 
-| Biến | Dùng cho |
-|---|---|
-| `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_SECURE` | Kết nối MinIO (bucket mặc định `coffee-lakehouse`) |
-| `NESSIE_DB_PASSWORD` | PostgreSQL của Nessie |
-| `AIRFLOW_DB_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_API_JWT_SECRET` | Airflow |
-| `AIRFLOW_ADMIN_USERNAME`, `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_ADMIN_EMAIL` | Tài khoản quản trị Airflow |
+| Biến                                                                                            | Dùng cho                                           |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_SECURE`        | Kết nối MinIO (bucket mặc định `coffee-lakehouse`) |
+| `NESSIE_DB_PASSWORD`                                                                            | PostgreSQL của Nessie                              |
+| `AIRFLOW_DB_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_API_JWT_SECRET` | Airflow                                            |
+| `AIRFLOW_ADMIN_USERNAME`, `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_ADMIN_EMAIL`                       | Tài khoản quản trị Airflow                         |
 
 File `.env` của Airflow cũng cần `MINIO_ACCESS_KEY` và `MINIO_SECRET_KEY`.
 
@@ -216,12 +216,12 @@ docker compose -f infrastructure/airflow-v3/docker-compose.yml up -d --build
 
 > `infrastructure/lakehouse/docker-compose.yml` đang gắn thư mục `D:/TLCN` vào `/workspace` của Spark. Nếu bạn clone repo ở chỗ khác, sửa dòng `- D:/TLCN:/workspace` thành đường dẫn của bạn.
 
-| Dịch vụ | Địa chỉ |
-|---|---|
-| MinIO Console | http://localhost:9001 |
-| Nessie API | http://localhost:19120 |
-| Airflow | http://localhost:8081 |
-| Dashboard | http://localhost:8510 |
+| Dịch vụ       | Địa chỉ                |
+| ------------- | ---------------------- |
+| MinIO Console | http://localhost:9001  |
+| Nessie API    | http://localhost:19120 |
+| Airflow       | http://localhost:8081  |
+| Dashboard     | http://localhost:8510  |
 
 ### 4. Cài thư viện cho dashboard
 
@@ -249,12 +249,12 @@ python -m streamlit run dashboard/app.py --server.port 8510
 
 Dashboard có 4 nhóm:
 
-| Nhóm | Trang |
-|---|---|
-| Dự báo giá | Dự báo giá cà phê Robusta · Khoảng giá và rủi ro · Lựa chọn đặc trưng |
-| Giá nội địa | Tổng quan · Xu hướng giá · Thời tiết · Phòng biểu đồ |
-| London và tỷ giá | Truyền dẫn giá & tỷ giá · Nội địa & London |
-| Cung và cầu | So sánh thị trường · Cung & cầu · Xuất khẩu theo tháng |
+| Nhóm             | Trang                                                                 |
+| ---------------- | --------------------------------------------------------------------- |
+| Dự báo giá       | Dự báo giá cà phê Robusta · Khoảng giá và rủi ro · Lựa chọn đặc trưng |
+| Giá nội địa      | Tổng quan · Xu hướng giá · Thời tiết · Phòng biểu đồ                  |
+| London và tỷ giá | Truyền dẫn giá & tỷ giá · Nội địa & London                            |
+| Cung và cầu      | So sánh thị trường · Cung & cầu · Xuất khẩu theo tháng                |
 
 ### Chạy riêng từng bước
 
@@ -294,10 +294,5 @@ docker exec -w /workspace \
 ## Hạn chế
 
 - Dự báo sau 7 phiên chưa tốt hơn cách giữ nguyên giá.
-- Crawler Petrolimex dùng OCR của Windows nên chưa chạy được trong DAG trên Linux.
 - Giá London lấy trong ngày có thể là giá giữa phiên nếu DAG chạy trước khi sàn đóng cửa.
 - Dữ liệu chỉ phục vụ nghiên cứu, **không phải khuyến nghị mua bán**.
-
-## Tác giả
-
-Đồ án Tiểu luận chuyên ngành — [@thanhtt-than](https://github.com/thanhtt-than).

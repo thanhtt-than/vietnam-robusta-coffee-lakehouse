@@ -54,6 +54,29 @@ def verdict(row):
     return "Tốt hơn có ý nghĩa" if row.vs_base_pct > 0 else "Kém hơn có ý nghĩa"
 
 
+def render_information_criteria():
+    """AIC/BIC of base vs base + one series (src/ml/feature_aic.py)."""
+    st.subheader("Tiêu chí thông tin AIC và BIC")
+    try:
+        ic = pd.read_csv(ML_ROOT / "feature_aic" / "summary.csv")
+    except OSError:
+        st.info("Chưa có kết quả AIC/BIC. Chạy `python -m src.ml.feature_aic --inputs <thư mục export_inputs> "
+                "--fuel-csv output/fuel/petrolimex_fuel_prices.csv`.")
+        return
+    st.markdown("Mỗi chuỗi được thêm vào một mô hình hồi quy chỉ dùng biến động giá nội địa các phiên trước. "
+                "**ΔAIC, ΔBIC âm** nghĩa là chuỗi đó giải thích thêm được biến động giá, đủ bù cho số tham số "
+                "phải thêm; dương nghĩa là chỉ làm mô hình phức tạp hơn. BIC phạt tham số nặng hơn AIC nên khắt khe hơn.")
+    st.dataframe(pd.DataFrame({
+        "Chuỗi": ic.series, "Kỳ hạn": ic.horizon.map(HORIZONS), "Số dòng": ic.rows.map(vn_number),
+        "Số phiên trễ (theo AIC)": ic.lags_aic, "ΔAIC": ic.d_aic.map(lambda v: vn_number(v, 1)),
+        "ΔBIC": ic.d_bic.map(lambda v: vn_number(v, 1)), "Kết luận": ic.verdict}), hide_index=True, height=36 * (len(ic) + 1) + 3)
+    useful = lambda h: ", ".join(ic[(ic.horizon == h) & (ic.d_bic < -2)].series) or "không chuỗi nào"  # noqa: E731
+    st.caption(f"Theo BIC, chuỗi có ích ở phiên kế tiếp: {useful(1)}; sau 7 phiên: {useful(7)}. "
+               "Mức đọc: ΔBIC dưới −2 là có bằng chứng, dưới −10 là rất mạnh. Kỳ hạn 7 phiên chỉ lấy mỗi 7 phiên "
+               "một dòng để các khoảng 7 phiên không chồng nhau. AIC và BIC đo độ khớp trên dữ liệu 2020–2025; "
+               "khả năng dự báo năm sau được kiểm tra ở phần kiểm tra cuốn chiếu bên dưới.")
+
+
 def render_feature_selection():
     page_header(TITLE, "Kiểm tra xem thời tiết và giá xăng dầu có giúp dự báo giá tốt hơn không, "
                        "bằng cùng mô hình và cùng quy trình kiểm tra cuốn chiếu như trang dự báo.")
@@ -123,6 +146,8 @@ def render_feature_selection():
                f"chỉ là {vn_number(wea['corr'], 2)} ({FEATURES[wea.feature].lower()}, {HORIZONS[wea.horizon].lower()}), "
                f"của xăng dầu là {vn_number(fue['corr'], 2)}. Tương quan chỉ là bước sàng lọc; "
                "kết luận dựa vào kiểm tra cuốn chiếu.")
+
+    render_information_criteria()
 
     st.subheader("Chi tiết kiểm tra cuốn chiếu")
     for exp, title in [("weather_yearly", "Thời tiết · kiểm tra theo năm 2023–2026"),

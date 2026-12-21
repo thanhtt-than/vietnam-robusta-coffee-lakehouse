@@ -1,0 +1,22 @@
+{
+  "run_id": "907ce7a47668414e8e7418144d05fe51",
+  "domain": "fuel_prices",
+  "source": "bbw_fuel",
+  "started_at_utc": "2026-12-20T04:00:14.020542+00:00",
+  "finished_at_utc": "2026-12-20T04:00:19.474144+00:00",
+  "status": "SUCCESS",
+  "batch_id": "20261220t110014_4e299d24",
+  "raw_object_key": null,
+  "metadata_object_key": null,
+  "size_bytes": null,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "api_calls": 3,
+    "uploaded_pages": 3,
+    "skipped_pages": 0,
+    "complete_windows_skipped": 46,
+    "planned_windows": 3,
+    "refreshed_days": 3
+  }
+}
