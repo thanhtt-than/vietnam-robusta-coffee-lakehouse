@@ -69,14 +69,14 @@ def show_fan(row, history, province):
     x = [steps[0], steps[5], steps[20]]
     band = lambda q: [row.last_price_vnd_kg, row[f"h5_q{q}_vnd_kg"], row[f"h20_q{q}_vnd_kg"]]  # noqa: E731
     fig = go.Figure()
-    fig.add_scatter(x=recent.date, y=recent.price, name="Giá nội địa", line=dict(color="#222b35", width=2.2))
+    fig.add_scatter(x=recent.date, y=recent.price, name="Giá nội địa", line=dict(color="#16241F", width=2.2))
     fig.add_scatter(x=recent.date, y=recent.london_vnd_kg, name="London quy đổi",
-                    line=dict(color="#3866a2", width=1.4, dash="dot"))
-    for low, high, label, color in (("05", "95", "Khoảng 90%", "rgba(22,114,100,.12)"),
-                                    ("10", "90", "Khoảng 80%", "rgba(22,114,100,.25)")):
+                    line=dict(color="#C8702A", width=1.4, dash="dot"))
+    for low, high, label, color in (("05", "95", "Khoảng 90%", "rgba(15,122,95,.12)"),
+                                    ("10", "90", "Khoảng 80%", "rgba(15,122,95,.25)")):
         fig.add_scatter(x=x + x[::-1], y=band(high) + band(low)[::-1], fill="toself", fillcolor=color, mode="lines",
                         line=dict(width=0), name=label, hoverinfo="skip")
-    fig.add_scatter(x=x, y=band("50"), name="Trung vị", mode="lines+markers", line=dict(color="#167264", dash="dash"))
+    fig.add_scatter(x=x, y=band("50"), name="Trung vị", mode="lines+markers", line=dict(color="#0F7A5F", dash="dash"))
     fig.update_layout(title=f"{province}: giá gần đây và khoảng giá 1–4 tuần tới", height=420,
                       hovermode="x unified", yaxis_title="đ/kg")
     chart_card(fig, config={"displayModeBar": False})
@@ -124,7 +124,8 @@ def show_ledger():
                      "MAE giữ nguyên giá (đ/kg)": fmt(done.naive_abs_error_vnd_kg.mean(), "") if len(done) else "—",
                      "Khoảng 80% chứa giá thật": f"{done.inside_80.mean():.0%}" if len(done) else "—"})
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-    recent = ledger.head(30)
+    # scored rows first: pending ones are always newer and would hide them
+    recent = ledger.sort_values("actual_vnd_kg", key=lambda s: s.isna(), kind="stable")
     day = lambda s: pd.to_datetime(s).dt.strftime("%d/%m/%Y").fillna("chưa có")  # noqa: E731
     price = lambda s: s.map(lambda v: fmt(v, ""))  # noqa: E731
     st.dataframe(pd.DataFrame({
@@ -167,7 +168,7 @@ def render_factor_forecast():
         return
     meta, latest, history, metrics = loaded
     codes = [code for code in PROVINCES if code in set(latest.province)]
-    code = st.selectbox("Tỉnh", codes, format_func=PROVINCES.get)
+    code = st.selectbox("Tỉnh", codes, format_func=PROVINCES.get, width=260)
     row = latest.loc[latest.province == code].iloc[0]
     province_history = history.loc[history.province == code].sort_values("date")
     stale_days = (pd.Timestamp.now().normalize() - row.last_quote_date).days

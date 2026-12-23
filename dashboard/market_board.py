@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard_layout import page_header, style_figure
+from dashboard_layout import COLORWAY, card_title, page_header, style_figure
 
 from data_marts import SUPPLY_DEMAND
 FIELDS = {
@@ -15,17 +15,14 @@ FIELDS = {
     "imports_thousand_bags_60kg": "Nhập khẩu",
 }
 DEFAULTS = {"VM": "Việt Nam", "BR": "Brazil", "CO": "Colombia", "ID": "Indonesia", "ET": "Ethiopia"}
-COLORS = ["#157d6c", "#406fa1", "#a46119", "#7953a3", "#9c4d5e", "#3d777b"]
 
 
 def display_chart(figure, key, *, legend=False):
     style_figure(figure)
     figure.update_layout(
-        height=245, margin=dict(l=8, r=12, t=28 if legend else 8, b=6),
+        height=290, margin=dict(l=8, r=12, t=28 if legend else 8, b=6),
         showlegend=legend, legend=dict(orientation="h", x=0, y=1.16, title=None),
     )
-    figure.update_yaxes(automargin=True, gridcolor="rgba(125,125,125,.16)")
-    figure.update_xaxes(automargin=True)
     st.plotly_chart(figure, key=key, config={"displayModeBar": False}, width="stretch")
 
 
@@ -36,7 +33,7 @@ def metric_value(value):
 
 
 def panel_line(frame, field, color_map):
-    st.markdown(f"**{FIELDS[field]} qua các niên vụ**")
+    card_title(f"{FIELDS[field]} qua các niên vụ")
     chart = px.line(frame, x="market_year", y=field, color="Thị trường", color_discrete_map=color_map,
                     labels={"market_year": "Niên vụ", field: "Nghìn bao 60 kg"})
     chart.update_layout(hovermode="x unified")
@@ -69,7 +66,7 @@ def render_market_board(read_mart):
         names.update({key: name for key, name in DEFAULTS.items() if key in names})
         default = [code for code in DEFAULTS if code in names]
         years = sorted(data.market_year.unique().tolist())
-        with st.container(border=True):
+        with st.container(border=True, key="board_filters"):
             left, middle, right = st.columns([1.7, 1.15, 1])
             countries = left.multiselect("Quốc gia hoặc vùng", list(names), default=default or list(names)[:4],
                                          format_func=names.get, max_selections=6, key="board_countries")
@@ -103,7 +100,7 @@ def render_market_board(read_mart):
         for slot, (field, label) in zip(st.columns(4), FIELDS.items()):
             slot.metric(label, metric_value(values[field]))
 
-        color_map = {names[code]: color for code, color in zip(countries, COLORS)}
+        color_map = {names[code]: color for code, color in zip(countries, COLORWAY)}
         a, b = st.columns(2)
         with a, st.container(border=True):
             panel_line(selected, "production_thousand_bags_60kg", color_map)
@@ -111,7 +108,7 @@ def render_market_board(read_mart):
             panel_line(selected, "domestic_consumption_thousand_bags_60kg", color_map)
         a, b = st.columns(2)
         with a, st.container(border=True):
-            st.markdown(f"**Xếp hạng xuất khẩu · {reference_year}**")
+            card_title(f"Xếp hạng xuất khẩu · {reference_year}")
             field = "exports_thousand_bags_60kg"
             ranked = current.dropna(subset=[field]).sort_values(field)
             if ranked.empty:
@@ -123,7 +120,7 @@ def render_market_board(read_mart):
                 chart.update_xaxes(rangemode="tozero")
                 display_chart(chart, "board_exports")
         with b, st.container(border=True):
-            st.markdown(f"**Nhập khẩu và tiêu thụ · {reference_year}**")
+            card_title(f"Nhập khẩu và tiêu thụ · {reference_year}")
             x, y, size = "imports_thousand_bags_60kg", "domestic_consumption_thousand_bags_60kg", "production_thousand_bags_60kg"
             points = current.dropna(subset=[x, y, size])
             points = points.loc[points[size].ge(0)]

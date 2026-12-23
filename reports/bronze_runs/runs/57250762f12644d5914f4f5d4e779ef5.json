@@ -1,0 +1,19 @@
+{
+  "run_id": "57250762f12644d5914f4f5d4e779ef5",
+  "domain": "london_futures",
+  "source": "giacaphe_london_robusta",
+  "started_at_utc": "2026-12-19T04:37:33.199172+00:00",
+  "finished_at_utc": "2026-12-19T04:37:33.585668+00:00",
+  "status": "SUCCESS",
+  "batch_id": "20261219T043733Z_1b909a7e",
+  "raw_object_key": "bronze/london_futures/source=giacaphe_london_robusta/ingestion_date=2026-12-19/batch_id=20261219t043733z_1b909a7e/raw/giacaphe_london_robusta_20261219T113733.json",
+  "metadata_object_key": "bronze/london_futures/source=giacaphe_london_robusta/ingestion_date=2026-12-19/batch_id=20261219t043733z_1b909a7e/metadata.json",
+  "size_bytes": 8324,
+  "error_type": null,
+  "error_message": null,
+  "metrics": {
+    "api_requests": 1,
+    "quote_records": 5,
+    "raw_objects_uploaded": 1
+  }
+}
