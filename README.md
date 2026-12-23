@@ -11,7 +11,7 @@ Hệ thống **Data Lakehouse** thu thập, chuẩn hóa và phân tích giá c�
 ![Streamlit](https://img.shields.io/badge/Streamlit-%E2%89%A51.52-FF4B4B?logo=streamlit&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-> Đồ án Tiểu luận chuyên ngành. Báo cáo đầy đủ (123 trang) nằm ở [`docs/report/Bao_cao_Robusta_Lakehouse_v3.docx`](docs/report/Bao_cao_Robusta_Lakehouse_v3.docx).
+> Đồ án Tiểu luận chuyên ngành. Báo cáo đầy đủ (139 trang) nằm ở [`docs/report/Bao_cao_Robusta_Lakehouse_v5.docx`](docs/report/Bao_cao_Robusta_Lakehouse_v5.docx).
 
 ![Dashboard dự báo giá](docs/images/dashboard_forecast.png)
 

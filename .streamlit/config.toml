@@ -1,11 +1,27 @@
 # Light theme only: the dashboard's cards and charts are designed for a light surface.
 [theme]
 base = "light"
-primaryColor = "#0F6B5C"
-backgroundColor = "#F6F7F5"
-secondaryBackgroundColor = "#ECEFEB"
-textColor = "#1C2826"
-font = "sans serif"
+primaryColor = "#0F7A5F"
+backgroundColor = "#F3F6F3"
+secondaryBackgroundColor = "#E9EFEA"
+textColor = "#16241F"
+borderColor = "#DDE5DF"
+font = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+headingFontSizes = ["2.1rem", "1.85rem", "1.3rem"]
+headingFontWeights = [700, 700, 600]
+baseRadius = "10px"
+showWidgetBorder = true
+dataframeBorderColor = "#DDE5DF"
+dataframeHeaderBackgroundColor = "#E4EEE8"
+
+[theme.sidebar]
+backgroundColor = "#0C2E27"
+secondaryBackgroundColor = "#14423A"
+textColor = "#E4EFEA"
+borderColor = "#1E5145"
+
+[client]
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false

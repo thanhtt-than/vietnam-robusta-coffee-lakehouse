@@ -114,11 +114,13 @@ def render_feature_selection():
 
     s = summary[summary.model == "ridge_ecm"]
     fig = px.bar(s.assign(set=s.feature_set.map(SETS), h=s.horizon.map(HORIZONS)), x="set", y="mae", color="set",
-                 facet_col="h", category_orders={"set": list(SETS.values())}, text_auto=",.0f",
+                 facet_col="h", facet_col_spacing=.09, category_orders={"set": list(SETS.values())}, text_auto=",.0f",
                  labels={"set": "", "mae": "MAE (đ/kg)", "h": ""},
                  title="Ridge‑ECM: sai số trung bình 2023–2026 theo bộ đặc trưng (thấp hơn là tốt hơn)")
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
     fig.update_yaxes(matches=None, showticklabels=True)
+    fig.update_xaxes(tickangle=0, tickvals=list(SETS.values()),
+                     ticktext=[v.replace(" + ", " +<br>").replace(" (", "<br>(") for v in SETS.values()])
     fig.update_layout(showlegend=False)
     chart_card(fig, key="feature_summary")
 
@@ -166,7 +168,7 @@ def render_feature_selection():
     f = by_fold[(by_fold.model == "ridge_ecm") & ((by_fold.experiment == "weather_yearly") | (by_fold.feature_set == "base+fuel"))
                 & (by_fold.feature_set != "domestic")]
     fig = px.bar(f.assign(set=f.feature_set.map(SETS), h=f.horizon.map(HORIZONS)), x="fold", y="mae",
-                 color="set", barmode="group", facet_col="h", category_orders={"set": list(SETS.values())[1:]},
+                 color="set", barmode="group", facet_col="h", facet_col_spacing=.09, category_orders={"set": list(SETS.values())[1:]},
                  labels={"fold": "Năm kiểm tra", "mae": "MAE (đ/kg)", "set": "", "h": ""},
                  title="Ridge‑ECM: sai số theo từng năm")
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))

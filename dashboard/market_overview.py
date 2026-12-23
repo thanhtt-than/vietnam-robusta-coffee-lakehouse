@@ -10,7 +10,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard_layout import page_header, style_figure
+from dashboard_layout import LEAF, chart_card, page_header, style_figure
 from data_marts import PRICE_WEATHER
 
 from forward_forecasts import PROVINCE_NAMES
@@ -85,7 +85,7 @@ def show_prices(read_mart):
     with st.container(border=True):
         st.subheader(f"Diễn biến báo giá tại {PROVINCE_NAMES.get(province, province)}")
         figure = px.line(frame, x="market_date", y="coffee_price_vnd_kg", markers=True,
-                         color_discrete_sequence=["#167264"],
+                         color_discrete_sequence=[LEAF],
                          labels={"market_date": "Ngày ghi nhận", "coffee_price_vnd_kg": "Giá (đ/kg)"})
         figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8))
         figure.update_traces(hovertemplate="%{x|%d/%m/%Y} · %{y:,.0f} đ/kg<extra></extra>")
@@ -103,7 +103,7 @@ def show_trade(root):
         st.info("Bảng xuất khẩu tháng chưa có số liệu.")
         return
     chosen = st.selectbox("Tháng xuất khẩu", frame.month.iloc[::-1].tolist(),
-                          format_func=lambda month: month.strftime("%m/%Y"))
+                          format_func=lambda month: month.strftime("%m/%Y"), width=260)
     indexed = frame.set_index("month")
     current = indexed.loc[chosen]
     prior = indexed.loc[chosen - pd.DateOffset(years=1)] if chosen - pd.DateOffset(years=1) in indexed.index else None
@@ -113,18 +113,16 @@ def show_trade(root):
     }
     for slot, (label, field) in zip(st.columns(2), definitions.items()):
         yoy = None if prior is None or prior[field] == 0 else 100 * (current[field] / prior[field] - 1)
-        slot.metric(label, number(current[field]), delta=None if yoy is None else f"{yoy:+.1f}% cùng kỳ năm trước")
+        slot.metric(label, number(current[field]),
+                    delta=None if yoy is None else f"{yoy:+.1f}% cùng kỳ năm trước".replace(".", ","))
     st.caption(f"Nguồn: {Path(current.source_path).name} · Toàn quốc · Số phát sinh tháng.")
-    indicator = st.selectbox("Chỉ tiêu biểu đồ xuất khẩu", list(definitions))
+    indicator = st.selectbox("Chỉ tiêu biểu đồ xuất khẩu", list(definitions), width=260)
     history = frame.loc[frame.month.le(chosen)].tail(36)
-    with st.container(border=True):
-        st.subheader("Xu hướng xuất khẩu theo tháng")
-        figure = px.line(history, x="month", y=definitions[indicator], markers=True,
-                         color_discrete_sequence=["#167264"], labels={"month": "Tháng", definitions[indicator]: indicator})
-        figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8))
-        figure.update_traces(hovertemplate="%{x|%m/%Y} · %{y:,.0f}<extra></extra>")
-        st.plotly_chart(style_figure(figure), config={"displayModeBar": False}, width="stretch")
-    st.subheader("Các thị trường đích được thống kê")
+    figure = px.bar(history, x="month", y=definitions[indicator], title="Xu hướng xuất khẩu theo tháng",
+                    color_discrete_sequence=[LEAF], labels={"month": "Tháng", definitions[indicator]: indicator})
+    figure.update_layout(hovermode="x unified", margin=dict(l=8, r=14, t=12, b=8), bargap=.25)
+    figure.update_traces(hovertemplate="%{x|%m/%Y} · %{y:,.0f}<extra></extra>")
+    chart_card(figure, config={"displayModeBar": False})
     try:
         destinations, source = read_destinations(chosen)
     except (ValueError, OSError) as exc:
@@ -137,10 +135,11 @@ def show_trade(root):
     ranked = destinations.dropna(subset=[destination_indicator]).sort_values(destination_indicator)
     if not ranked.empty:
         figure = px.bar(ranked, x=destination_indicator, y="Thị trường", orientation="h",
-                        color_discrete_sequence=["#167264"])
+                        title="Các thị trường đích được thống kê",
+                        color_discrete_sequence=[LEAF])
         figure.update_layout(height=max(250, 48 * len(ranked) + 85), margin=dict(l=8, r=14, t=8, b=8))
         figure.update_yaxes(title=None, automargin=True)
-        st.plotly_chart(style_figure(figure), config={"displayModeBar": False}, width="stretch")
+        chart_card(figure, config={"displayModeBar": False})
     with st.expander("Xem bảng số liệu theo thị trường"):
         st.dataframe(destinations.sort_values(destination_indicator, ascending=False), hide_index=True)
     st.caption(f"Nguồn: {source.name}. Bảng chỉ gồm các thị trường được nêu trong tệp.")
